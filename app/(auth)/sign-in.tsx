@@ -27,7 +27,7 @@ const EmailSignIn: FC = () => {
   
   const handleVerifyOTP = async () => {
     try {
-      await dynamicClient.auth.email.verifyOTP(otp);ha
+      await dynamicClient.auth.email.verifyOTP(otp);
     } catch (error) {
       console.error('Error verifying OTP:', error);
     }
