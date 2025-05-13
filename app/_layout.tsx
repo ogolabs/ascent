@@ -4,6 +4,7 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import "react-native-reanimated";
 import "./global.css"
+import { dynamicClient } from "../constants/dynamicClient";
 
 export default function RootLayout() {
   const [loaded] = useFonts({
@@ -17,7 +18,9 @@ export default function RootLayout() {
 
   return (
     <>
+    <dynamicClient.reactNative.WebView />
       <Stack>
+        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="+not-found" />
       </Stack>
