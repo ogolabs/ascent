@@ -1,7 +1,10 @@
 {
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
+    "jsx": "react",
     "strict": true,
+    // Allows us to use conditional/deep imports on published packages
+    "moduleResolution": "Bundler",
     "paths": {
       "@/*": [
         "./*"

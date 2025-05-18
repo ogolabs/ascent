@@ -2,9 +2,10 @@ import React from "react";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { PrivyProvider } from "@privy-io/expo";
+import { electroneumTestnet } from "viem/chains";
 import "react-native-reanimated";
-import "./global.css"
-import { dynamicClient } from "../constants/dynamicClient";
+import "./global.css";
 
 export default function RootLayout() {
   const [loaded] = useFonts({
@@ -17,14 +18,26 @@ export default function RootLayout() {
   }
 
   return (
-    <>
-    <dynamicClient.reactNative.WebView />
+    <PrivyProvider
+      appId={process.env.EXPO_PUBLIC_PRIVY_APP_ID as string}
+      clientId={process.env.EXPO_PUBLIC_PRIVY_CLIENT_ID}
+      supportedChains={[electroneumTestnet]}
+      config={{
+        embedded: {
+          ethereum: {
+            createOnLogin: "all-users",
+          },
+        },
+      }}
+    >
       <Stack>
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="index" options={{ headerShown: false }} />
+
         <Stack.Screen name="+not-found" />
       </Stack>
       <StatusBar style="dark" />
-    </>
+    </PrivyProvider>
   );
 }
