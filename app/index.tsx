@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
-import { Link, Redirect } from "expo-router";
 import { usePrivy } from "@privy-io/expo";
 import OnboardingScreen from "../components/OnboardingScreen";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Redirect } from "expo-router";
 
 export default function App() {
   const { isReady, user } = usePrivy();
@@ -25,7 +24,8 @@ export default function App() {
     return (
       <View className="h-full justify-center items-center bg-primary">
         <Text className="text-base text-secondary-100">
-          Network anomaly detected. Please check your connection and restart your app.
+          Network anomaly detected. Please check your connection and restart
+          your app.
         </Text>
       </View>
     );
@@ -37,18 +37,18 @@ export default function App() {
       <View className="h-full flex-row justify-center items-center space-x-2 bg-primary">
         <ActivityIndicator size="large" color={"#FCFEE8"} />
         <Text className="text-base text-secondary-100">
-          Wallet is getting ready...
+          Ascent is getting ready...
         </Text>
       </View>
     );
   }
+  
+  if (user) {
+    return <Redirect href="/create-wallet" />;
+  }
+  if (!user) return <OnboardingScreen />;
 
   return (
-    <SafeAreaView>
-        <View>
-            <Text>Hello Privy</Text>
-            <Link href="/(auth)/sign-in">Sign In</Link>
-        </View>
-    </SafeAreaView>
+    <Redirect href="/home"/>
   )
 }

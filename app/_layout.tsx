@@ -1,20 +1,27 @@
-import React from "react";
+// app/_layout.tsx
+import React, { useState } from "react";
 import { useFonts } from "expo-font";
-import { Stack } from "expo-router";
+import { Slot } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { PrivyProvider } from "@privy-io/expo";
 import { electroneumTestnet } from "viem/chains";
 import "react-native-reanimated";
 import "./global.css";
+import { Platform } from "react-native";
+import AnimatedSplash from "../components/AnimatedSplash";
 
 export default function RootLayout() {
+  const [showSplash, setShowSplash] = useState(true);
   const [loaded] = useFonts({
     SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
   });
 
   if (!loaded) {
-    // Async font loading only occurs in development.
     return null;
+  }
+
+  if (showSplash) {
+    return <AnimatedSplash onFinish={() => setShowSplash(false)} />;
   }
 
   return (
@@ -25,19 +32,13 @@ export default function RootLayout() {
       config={{
         embedded: {
           ethereum: {
-            createOnLogin: "all-users",
+            createOnLogin: "users-without-wallets",
           },
         },
       }}
     >
-      <Stack>
-        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="index" options={{ headerShown: false }} />
-
-        <Stack.Screen name="+not-found" />
-      </Stack>
-      <StatusBar style="dark" />
+      <Slot />
+      <StatusBar style={Platform.OS === "ios" ? "auto" : "light"} />
     </PrivyProvider>
   );
 }
