@@ -14,7 +14,22 @@ import AnimatedSplash from "@/components/AnimatedSplash";
 export default function RootLayout() {
   const [showSplash, setShowSplash] = useState(true);
   const [loaded] = useFonts({
-    SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
+    // Poppins fonts
+    "Poppins-Regular": require("../assets/fonts/Poppins/Poppins-Regular.ttf"),
+    "Poppins-Medium": require("../assets/fonts/Poppins/Poppins-Medium.ttf"),
+    "Poppins-SemiBold": require("../assets/fonts/Poppins/Poppins-SemiBold.ttf"),
+    "Poppins-Bold": require("../assets/fonts/Poppins/Poppins-Bold.ttf"),
+    
+    // Inter fonts
+    "Inter_18pt-Light": require("../assets/fonts/Inter/Inter_18pt-Light.ttf"),
+    "Inter_18pt-Regular": require("../assets/fonts/Inter/Inter_18pt-Regular.ttf"),
+    "Inter_28pt-Medium": require("../assets/fonts/Inter/Inter_28pt-Medium.ttf"),
+    "Inter_28pt-SemiBold": require("../assets/fonts/Inter/Inter_28pt-SemiBold.ttf"),
+    
+    // Be Vietnam Pro fonts
+    "BeVietnamPro-Regular": require("../assets/fonts/BeVietnamPro/BeVietnamPro-Regular.ttf"),
+    "BeVietnamPro-Medium": require("../assets/fonts/BeVietnamPro/BeVietnamPro-Medium.ttf"),
+    "BeVietnamPro-SemiBold": require("../assets/fonts/BeVietnamPro/BeVietnamPro-SemiBold.ttf"),
   });
 
   if (!loaded) {
