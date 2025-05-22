@@ -17,8 +17,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "foregroundImage": "./assets/images/ascent-logo.png",
+        "backgroundColor": "#0F214D"
       },
       "edgeToEdgeEnabled": true,
       "package": "com.devbigeazi.ascent"

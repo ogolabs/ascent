@@ -8,7 +8,6 @@ import { PrivyProvider } from "@privy-io/expo";
 import { electroneumTestnet } from "viem/chains";
 import "react-native-reanimated";
 import "../global.css";
-import { Platform } from "react-native";
 import AnimatedSplash from "@/components/AnimatedSplash";
 
 export default function RootLayout() {
@@ -54,7 +53,7 @@ export default function RootLayout() {
       }}
     >
       <Slot />
-      <StatusBar style={Platform.OS === "ios" ? "auto" : "light"} />
+      <StatusBar style='light'/>
     </PrivyProvider>
   );
 }
