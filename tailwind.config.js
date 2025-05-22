@@ -16,10 +16,17 @@ module.exports = {
     },
     extend: {
       fontFamily: {
-        m_regular: ["Montserrat_regular", "sans-serif"],
-        m_semibold: ["Montserrat_semibold", "sans-serif"],
-        ms_bold: ["MerriweatherSans_bold", "sans-serif"],
-        ms_semibold: ["MerriweatherSans_semibold", "sans-serif"],
+        p_regular_400: ["Poppins-Regular", "sans-serif"],
+        p_medium_500: ["Poppins-Medium", "sans-serif"],
+        p_semibold_600: ["Poppins-SemiBold", "sans-serif"],
+        p_bold_700: ["Poppins-Bold", "sans-serif"],
+        i_light_300: ["Inter_18pt-Light", "sans-serif"],
+        i_regular_400: ["Inter_18pt-Regular", "sans-serif"],
+        i_medium_500: ["Inter_28pt-Medium", "sans-serif"],
+        i_semibold_600: ["Inter_28pt-SemiBold", "sans-serif"],
+        b_regular_400: ["BeVietnamPro-Regular", "sans-serif"],
+        b_medium_500: ["BeVietnamPro-Medium", "sans-serif"],
+        b_semibold_600: ["BeVietnamPro-SemiBold", "sans-serif"],
       },
       colors: {
         primary: "#0F214D",
