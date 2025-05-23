@@ -3,6 +3,7 @@ import { ActivityIndicator, Text, View } from "react-native";
 import { usePrivy } from "@privy-io/expo";
 import { Redirect } from "expo-router";
 import OnboardingScreen from "@/components/OnboardingScreen";
+import { ErrorScreen } from "@/components/ErrorScreen";
 
 export default function App() {
   const { isReady, user } = usePrivy();
@@ -22,12 +23,7 @@ export default function App() {
   // If timeout is reached, show error message
   if (timeoutReached) {
     return (
-      <View className="h-full justify-center items-center bg-primary">
-        <Text className="text-base text-white">
-          Network anomaly detected. Please check your connection and restart
-          your app.
-        </Text>
-      </View>
+      <ErrorScreen error={new Error("Network timeout: Wallet is taking too long to load.")}/>
     );
   }
 

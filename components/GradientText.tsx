@@ -22,7 +22,7 @@ const GradientText: React.FC<GradientTextProps> = ({ colors, style, ...props }) 
         end={{ x: 1, y: 0 }}
         style={{ 
           flex: 1,
-          height: textStyle?.fontSize ? textStyle.fontSize * 1.2 : undefined,
+          height: textStyle?.fontSize ? textStyle.fontSize * 1.5 : undefined,
 
         }}
       >
