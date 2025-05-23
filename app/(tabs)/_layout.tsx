@@ -1,90 +1,98 @@
 import { Redirect, Tabs } from "expo-router";
 import React from "react";
-import { Platform, StatusBar } from "react-native";
+import { View, StatusBar, Platform } from "react-native";
 import Entypo from "@expo/vector-icons/Entypo";
+import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import AntDesign from '@expo/vector-icons/AntDesign';
 import { AuthBoundary } from "@privy-io/expo";
 import { FullScreenLoader } from "@/components/FullScreenLoader";
 import { ErrorScreen } from "@/components/ErrorScreen";
 
-// Constants for better maintainability
+// Types
+type TabConfig = {
+  name: "home" | "earn" | "dapps" | "settings";
+  title: string;
+  icon: (color: string) => React.ReactNode;
+};
+
+// Constants
 const COLORS = {
-  tabBarActive: "#FFFFFF",
-  tabBarInactive: "#669199",
+  active: "#FFFFFF",
+  inactive: "#669199",
   background: "#07396A",
 } as const;
 
-const TAB_BAR_HEIGHT = 110;
+const TAB_BAR_HEIGHT = Platform.select({ ios: 80, default: 70 });
 
-// Tab configuration for better organization
-const TAB_SCREENS = [
+// Tab Configuration
+const TABS: TabConfig[] = [
   {
-    name: "home" as const,
+    name: "home",
     title: "Home",
-    icon: (color: string) => <Entypo name="home" size={28} color={color} />,
+    icon: (color) => <Entypo name="home" size={24} color={color} />,
   },
   {
-    name: "explore" as const,
-    title: "Discover", 
-    icon: (color: string) => <MaterialIcons name="explore" size={28} color={color} />,
+    name: "earn",
+    title: "Earn",
+    icon: (color) => <FontAwesome6 name="hand-holding-dollar" size={20} color={color} />,
   },
   {
-    name: "wallet" as const,
-    title: "Wallet",
-    icon: (color: string) => <MaterialIcons name="account-balance-wallet" size={28} color={color} />,
+    name: "dapps",
+    title: "DApps",
+    icon: (color) => <AntDesign name="appstore-o" size={24} color={color} />,
   },
-] as const;
-
-// Memoized tab bar style for performance
-const getTabBarStyle = () => Platform.select({
-  ios: {
-    position: "absolute" as const,
-    backgroundColor: COLORS.background,
-    borderTopWidth: 0,
-    height: TAB_BAR_HEIGHT,
+  {
+    name: "settings",
+    title: "Settings",
+    icon: (color) => <MaterialIcons name="settings" size={24} color={color} />,
   },
-  default: {
-    backgroundColor: COLORS.background,
-    borderTopWidth: 0,
-    height: TAB_BAR_HEIGHT,
-    paddingBottom: 30,
-    paddingTop: 0,
-  },
-});
-
-// Memoized screen options for performance
-const screenOptions = {
-  tabBarActiveTintColor: COLORS.tabBarActive,
-  tabBarInactiveTintColor: COLORS.tabBarInactive,
-  headerShown: false,
-  tabBarStyle: getTabBarStyle(),
-  tabBarLabelStyle: {
-    fontSize: 14,
-    fontWeight: '600' as const,
-    marginTop: 4,
-  },
-};
+];
 
 export default function TabLayout() {
   return (
-    <AuthBoundary
-      loading={<FullScreenLoader />}
-      error={(error) => <ErrorScreen error={error} />}
-      unauthenticated={<Redirect href="/(auth)/sign-in" />}
-    >
+    <View style={{ flex: 1 }}>
       <StatusBar barStyle="light-content" />
-      <Tabs screenOptions={screenOptions}>
-        {TAB_SCREENS.map(({ name, title, icon }) => (
-          <Tabs.Screen
-            key={name}
-            name={name}
-            options={{
-              title,
-              tabBarIcon: ({ color }) => icon(color),
-            }}
-          />
-        ))}
-      </Tabs>
-    </AuthBoundary>
+      <AuthBoundary
+        loading={<FullScreenLoader/>} 
+        error={(error) => <ErrorScreen error={error}/>} 
+        unauthenticated={<Redirect href="/(auth)/sign-in" />}
+      >
+        <Tabs
+          screenOptions={{
+            headerShown: false,
+            tabBarActiveTintColor: COLORS.active,
+            tabBarInactiveTintColor: COLORS.inactive,
+            tabBarStyle: {
+              backgroundColor: COLORS.background,
+              height: TAB_BAR_HEIGHT,
+              position: "absolute",
+              bottom: 0,
+              left: 0,
+              right: 0,
+              borderTopWidth: 0,
+              paddingBottom: Platform.select({ ios: 20, default: 0 }),
+              marginBottom: Platform.select({ ios: 0, default: 50 }),
+            },
+            tabBarLabelStyle: {
+              fontSize: 12,
+              fontWeight: "600",
+              marginTop: 4,
+            },
+          }}
+        >
+          {TABS.map((tab) => (
+            <Tabs.Screen
+              key={tab.name}
+              name={tab.name}
+              options={{
+                title: tab.title,
+                tabBarIcon: ({ color }) => tab.icon(color),
+              }}
+            />
+          ))}
+        </Tabs>
+      </AuthBoundary>
+    </View>
   );
 }
