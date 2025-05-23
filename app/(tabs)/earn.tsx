@@ -8,7 +8,6 @@ export default function Explore() {
     <SafeAreaView className='h-full bg-primary'>
       <ScrollView>
       <Text className='text-white-100'>Hello</Text>
-      <LogoutButton/>
       </ScrollView>
     </SafeAreaView>
   );

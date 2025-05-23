@@ -30,7 +30,7 @@ module.exports = {
       },
       colors: {
         primary: "#0F214D",
-        secondary: { DEFAULT: "#2282BD", 100: "#103C57" },
+        secondary: { DEFAULT: "#2282BD", 100: "#103C57", 200: "#07396A" },
         white: { DEFAULT: "#FFFFFF", 100: "#F2EDE4" },
         gray: { DEFAULT: "#D9D9D9", 100: "#A5A5A5" },
         blue: {

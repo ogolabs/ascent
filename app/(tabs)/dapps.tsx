@@ -1,14 +1,14 @@
-import {Text, SafeAreaView, ScrollView } from 'react-native';
 import React from 'react';
+import { ScrollView, Text } from 'react-native';
 
-const Dapps = () => {
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+export default function Dapps() {
   return (
     <SafeAreaView className='h-full bg-primary'>
-    <ScrollView>
-      <Text className='text-white'>Dapps</Text>
-    </ScrollView>
-  </SafeAreaView>
+      <ScrollView>
+        <Text className='text-white'>Dapps</Text>
+      </ScrollView>
+    </SafeAreaView>
   )
-}
-
-export default Dapps;
+};

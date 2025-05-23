@@ -4,13 +4,14 @@ import { View, StatusBar, Platform } from "react-native";
 import Entypo from "@expo/vector-icons/Entypo";
 import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import AntDesign from '@expo/vector-icons/AntDesign';
 import { AuthBoundary } from "@privy-io/expo";
 import { FullScreenLoader } from "@/components/FullScreenLoader";
 import { ErrorScreen } from "@/components/ErrorScreen";
 
 // Types
 type TabConfig = {
-  name: "home" | "earn" | "dapps";
+  name: "home" | "earn" | "dapps" | "settings";
   title: string;
   icon: (color: string) => React.ReactNode;
 };
@@ -38,8 +39,13 @@ const TABS: TabConfig[] = [
   },
   {
     name: "dapps",
-    title: "Dapps",
-    icon: (color) => <MaterialIcons name="apps" size={24} color={color} />,
+    title: "DApps",
+    icon: (color) => <AntDesign name="appstore-o" size={24} color={color} />,
+  },
+  {
+    name: "settings",
+    title: "Settings",
+    icon: (color) => <MaterialIcons name="settings" size={24} color={color} />,
   },
 ];
 
