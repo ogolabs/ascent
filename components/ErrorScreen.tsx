@@ -9,12 +9,12 @@ import GradientButton from "@/components/GradientButton";
  */
 export function ErrorScreen({ error }: { error: Error }) {
     return (
-      <View className="flex-1 justify-center items-center bg-[#1e2a4a] p-6">
+      <View className="flex-1 justify-center items-center bg-primary p-6">
         {/* Subtle animated background */}
         <View className="absolute inset-0 w-full h-full opacity-20 bg-gradient-to-br from-[#5CC6FF] to-[#EFEDCE]" />
         
         {/* Main card */}
-        <View className="w-full max-w-sm items-center p-8 rounded-2xl bg-[#1e2a4a] border border-[#5CC6FF]/20 shadow-xl z-10 space-y-6">
+        <View className="w-full max-w-sm items-center p-8 rounded-2xl bg-primary border border-[#5CC6FF]/20 shadow-xl z-10 space-y-6">
           {/* Header */}
           <View className="items-center space-y-2">
             <Text className="text-3xl font-p_semibold_600 text-[#EFEDCE]">

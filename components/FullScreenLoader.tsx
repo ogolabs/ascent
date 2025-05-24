@@ -27,7 +27,7 @@ export function FullScreenLoader() {
   });
 
   return (
-    <View className="flex-1 justify-center items-center bg-[#0F214D]">
+    <View className="flex-1 justify-center items-center bg-primary">
       {/* Optional: GIF Background */}
       <Image
         source={require('../assets/images/background.gif')}
@@ -43,9 +43,9 @@ export function FullScreenLoader() {
         />
 
         {/* Linear Progress Bar */}
-        <View className="w-full h-1.5 bg-gray-700 rounded-full overflow-hidden">
+        <View className="w-full h-1.5 bg-grey-100 rounded-full overflow-hidden">
           <Animated.View
-            className="h-full bg-blue-400"
+            className="h-full bg-blue-100"
             style={{ width: progressWidth }}
           />
         </View>
