@@ -1,6 +1,6 @@
 import { Redirect, Tabs } from "expo-router";
 import React from "react";
-import { View, StatusBar, Platform } from "react-native";
+import { StatusBar, Platform } from "react-native";
 import Entypo from "@expo/vector-icons/Entypo";
 import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
@@ -8,6 +8,7 @@ import AntDesign from '@expo/vector-icons/AntDesign';
 import { AuthBoundary } from "@privy-io/expo";
 import { FullScreenLoader } from "@/components/FullScreenLoader";
 import { ErrorScreen } from "@/components/ErrorScreen";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 // Types
 type TabConfig = {
@@ -20,7 +21,7 @@ type TabConfig = {
 const COLORS = {
   active: "#FFFFFF",
   inactive: "#669199",
-  background: "#07396A",
+  background: "#0F214D",
 } as const;
 
 const TAB_BAR_HEIGHT = Platform.select({ ios: 80, default: 70 });
@@ -51,8 +52,8 @@ const TABS: TabConfig[] = [
 
 export default function TabLayout() {
   return (
-    <View style={{ flex: 1 }}>
-      <StatusBar barStyle="light-content" />
+    <SafeAreaView style={{ flex: 1 }}>
+      <StatusBar barStyle={Platform.OS === "ios" ? "dark-content" : "default"} />
       <AuthBoundary
         loading={<FullScreenLoader/>} 
         error={(error) => <ErrorScreen error={error}/>} 
@@ -71,8 +72,6 @@ export default function TabLayout() {
               left: 0,
               right: 0,
               borderTopWidth: 0,
-              paddingBottom: Platform.select({ ios: 20, default: 0 }),
-              marginBottom: Platform.select({ ios: 0, default: 50 }),
             },
             tabBarLabelStyle: {
               fontSize: 12,
@@ -93,6 +92,6 @@ export default function TabLayout() {
           ))}
         </Tabs>
       </AuthBoundary>
-    </View>
+    </SafeAreaView>
   );
 }
