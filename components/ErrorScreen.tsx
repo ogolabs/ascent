@@ -1,7 +1,6 @@
 import React from "react";
-import { View, Text, ActivityIndicator, TouchableOpacity } from "react-native";
+import { View, Text} from "react-native";
 import GradientButton from "@/components/GradientButton";
-import { router } from "expo-router";
 
 /**
  * ErrorScreen component to display when authentication errors occur
@@ -19,13 +18,13 @@ export function ErrorScreen({ error }: { error: Error }) {
           {/* Header */}
           <View className="items-center space-y-2">
             <Text className="text-3xl font-p_semibold_600 text-[#EFEDCE]">
-              Authentication Error
+              Server Error
             </Text> 
             <View className="h-0.5 w-16 bg-[#5CC6FF]/50 rounded-full" />
           </View>
           
           {/* Error message */}
-          <Text className="text-base text-center text-[#EFEDCE]/80 font-i_regular_400 leading-6">
+          <Text className="text-base text-center text-[#EFEDCE]/80 font-i_regular_400 leading-6 mb-4">
             {error?.message || "An unexpected error occurred during authentication"}
           </Text>
           
@@ -41,15 +40,6 @@ export function ErrorScreen({ error }: { error: Error }) {
               </Text>
             </GradientButton>
             
-            <TouchableOpacity 
-              className="py-2 items-center"
-              onPress={() => router.back()}
-            >
-              <Text className="text-[#5CC6FF] text-sm font-medium">
-                Go Back
-              </Text>
-              <View className="h-px w-16 bg-[#5CC6FF]/50 mt-1" />
-            </TouchableOpacity>
           </View>
         </View>
       </View>

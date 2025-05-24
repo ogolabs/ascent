@@ -4,6 +4,7 @@ import { usePrivy } from "@privy-io/expo";
 import { Redirect } from "expo-router";
 import OnboardingScreen from "@/components/OnboardingScreen";
 import { ErrorScreen } from "@/components/ErrorScreen";
+import { FullScreenLoader } from "@/components/FullScreenLoader";
 
 export default function App() {
   const { isReady, user } = usePrivy();
@@ -30,12 +31,7 @@ export default function App() {
   // Show loader if Privy is not ready and no timeout
   if (!isReady) {
     return (
-      <View className="h-full flex-row justify-center items-center space-x-2 bg-primary">
-        <ActivityIndicator size="large" color={"#FCFEE8"} />
-        <Text className="text-base text-white">
-          Ascent is getting ready...
-        </Text>
-      </View>
+      <FullScreenLoader/>
     );
   }
   
