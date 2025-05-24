@@ -32,11 +32,11 @@ module.exports = {
         primary: "#0F214D",
         secondary: { DEFAULT: "#2282BD", 100: "#103C57", 200: "#07396A" },
         white: { DEFAULT: "#FFFFFF", 100: "#F2EDE4" },
-        gray: { DEFAULT: "#D9D9D9", 100: "#A5A5A5" },
+        grey: { DEFAULT: "#D9D9D9", 100: "#A5A5A5" },
         blue: {
           DEFAULT: "#2BA3EC",
           100: "#5CC6FF",
-          200: "#050C1BFA",
+          200: "#050C1B",
         },
         green: {
           DEFAULT: "#34C759",

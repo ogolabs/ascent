@@ -1,5 +1,6 @@
 import React from "react";
-import { View, Text, ActivityIndicator, TouchableOpacity } from "react-native";
+import { View, Text} from "react-native";
+import GradientButton from "@/components/GradientButton";
 
 /**
  * ErrorScreen component to display when authentication errors occur
@@ -8,19 +9,39 @@ import { View, Text, ActivityIndicator, TouchableOpacity } from "react-native";
  */
 export function ErrorScreen({ error }: { error: Error }) {
     return (
-      <View className="flex-1 justify-center items-center bg-white p-4">
-        <View className="w-4/5 max-w-md items-center p-6 rounded-lg bg-gray-50 shadow">
-          <Text className="text-xl font-bold mb-3 text-[#dd123f]">Something went wrong</Text>
-          <Text className="text-sm text-center mb-6 text-gray-600">
-            {error?.message || "An authentication error occurred"}
+      <View className="flex-1 justify-center items-center bg-[#1e2a4a] p-6">
+        {/* Subtle animated background */}
+        <View className="absolute inset-0 w-full h-full opacity-20 bg-gradient-to-br from-[#5CC6FF] to-[#EFEDCE]" />
+        
+        {/* Main card */}
+        <View className="w-full max-w-sm items-center p-8 rounded-2xl bg-[#1e2a4a] border border-[#5CC6FF]/20 shadow-xl z-10 space-y-6">
+          {/* Header */}
+          <View className="items-center space-y-2">
+            <Text className="text-3xl font-p_semibold_600 text-[#EFEDCE]">
+              Server Error
+            </Text> 
+            <View className="h-0.5 w-16 bg-[#5CC6FF]/50 rounded-full" />
+          </View>
+          
+          {/* Error message */}
+          <Text className="text-base text-center text-[#EFEDCE]/80 font-i_regular_400 leading-6 mb-4">
+            {error?.message || "An unexpected error occurred during authentication"}
           </Text>
-          <TouchableOpacity 
-            className="bg-[#dd123f] py-3 px-6 rounded-lg"
-            onPress={() => window.location.reload()}
-          >
-            <Text className="text-white text-base font-semibold">Try Again</Text>
-          </TouchableOpacity>
+          
+          {/* Actions */}
+          <View className="w-full space-y-4">
+            <GradientButton
+              onPress={() => window.location.reload()}
+              colors={["#EFEDCE", "#5CC6FF"]}
+              style={{ width: "100%" }}
+            >
+              <Text className="text-[#1e2a4a] font-b_semibold_600">
+                Try Again
+              </Text>
+            </GradientButton>
+            
+          </View>
         </View>
       </View>
     );
-  }
+}
