@@ -8,6 +8,7 @@ interface AnimatedSplashProps {
 
 export default function AnimatedSplash({ onFinish }: AnimatedSplashProps) {
   const [backgroundOpacity] = useState(new Animated.Value(0));
+  const [lineOpacity] = useState(new Animated.Value(0));
   const [logoOpacity] = useState(new Animated.Value(0));
 
   useEffect(() => {
@@ -25,6 +26,12 @@ export default function AnimatedSplash({ onFinish }: AnimatedSplashProps) {
         Animated.timing(backgroundOpacity, {
           toValue: 1,
           duration: 1000,
+          useNativeDriver: true,
+        }),
+        // Fade in the line overlay
+        Animated.timing(lineOpacity, {
+          toValue: 1,
+          duration: 600,
           useNativeDriver: true,
         }),
         // Fade in the logo
@@ -47,7 +54,16 @@ export default function AnimatedSplash({ onFinish }: AnimatedSplashProps) {
       {/* Animated background using GIF */}
       <AnimatedView className="absolute inset-0 w-full h-full" style={{ opacity: backgroundOpacity }}>
         <Image 
-          source={require('../assets/images/background.gif')} 
+          source={require('../assets/images/background.gif')}
+          className="w-full h-full"
+          resizeMode="cover"
+        />
+      </AnimatedView>
+      
+      {/* Line overlay */}
+      <AnimatedView className="absolute inset-0 w-full h-full" style={{ opacity: lineOpacity }}>
+        <Image 
+          source={require('../assets/images/line.png')}
           className="w-full h-full"
           resizeMode="cover"
         />
@@ -56,7 +72,7 @@ export default function AnimatedSplash({ onFinish }: AnimatedSplashProps) {
       {/* Logo Image*/}
       <AnimatedView className="flex-1 justify-center items-center" style={{ opacity: logoOpacity }}>
         <Image 
-          source={require('../assets/images/ascent-logo.png')} 
+          source={require('../assets/images/ascent-logo.png')}
           className="w-48 h-48"
           resizeMode="contain"
         />
