@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
 import { usePrivy } from "@privy-io/expo";
 import { Redirect } from "expo-router";
 import OnboardingScreen from "@/components/OnboardingScreen";
@@ -9,6 +8,7 @@ import { FullScreenLoader } from "@/components/FullScreenLoader";
 export default function App() {
   const { isReady, user } = usePrivy();
   const [timeoutReached, setTimeoutReached] = useState(false);
+ 
 
   // Timeout for network anomaly
   useEffect(() => {
@@ -24,20 +24,18 @@ export default function App() {
   // If timeout is reached, show error message
   if (timeoutReached) {
     return (
-      <ErrorScreen error={new Error("Network timeout: Wallet is taking too long to load.")}/>
+      <ErrorScreen
+        error={new Error("Network timeout: Wallet is taking too long to load.")}
+      />
     );
   }
 
   // Show loader if Privy is not ready and no timeout
   if (!isReady) {
-    return (
-      <FullScreenLoader/>
-    );
+    return <FullScreenLoader />;
   }
-  
+
   if (!user) return <OnboardingScreen />;
 
-  return (
-    <Redirect href="/(tabs)/home"/>
-  )
+  return <Redirect href="/(tabs)/home" />;
 }

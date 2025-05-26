@@ -2,12 +2,17 @@ import { View, Text, Image, TouchableOpacity, StyleSheet } from "react-native";
 import React, { useEffect, useRef, useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Redirect, useRouter } from "expo-router";
-import { usePrivy } from "@privy-io/expo";
+import { useLoginWithEmail, useLoginWithOAuth, usePrivy } from "@privy-io/expo";
 import { Animated } from "react-native";
 import PagerView from 'react-native-pager-view';
+import { WalletCreationLoader } from "./WalletCreationLoader";
+import { FullScreenLoader } from "./FullScreenLoader";
 
 const OnboardingScreen = () => {
   const { isReady, user } = usePrivy();
+  const { state: oauthState } = useLoginWithOAuth();
+  const { state: emailLoginState } = useLoginWithEmail();
+  
   const router = useRouter();
   const [currentPage, setCurrentPage] = useState(0);
   const pagerRef = useRef<PagerView>(null);
@@ -102,6 +107,13 @@ const OnboardingScreen = () => {
   const handleGetStarted = () => {
     router.push("/(auth)/sign-in");
   };
+
+
+  if (
+    isReady && (oauthState.status === "loading" ||
+    emailLoginState.status === "submitting-code")
+  )
+    return <FullScreenLoader />;
 
   if (isReady && user) return <Redirect href="/(tabs)/home" />;
 
