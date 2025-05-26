@@ -1,0 +1,173 @@
+import React, { useState, useEffect, useRef } from "react";
+import { AppState, View, Text, Pressable, ActivityIndicator, Alert } from "react-native";
+import * as SecureStore from "expo-secure-store";
+import * as LocalAuthentication from "expo-local-authentication";
+import { router } from "expo-router";
+import GradientButton from "@/components/GradientButton";
+
+const BiometricUnlockOverlay = ({ onUnlock }: { onUnlock: () => void }) => {
+  const [isAuthenticating, setIsAuthenticating] = useState(false);
+  const [biometricType, setBiometricType] = useState<"face" | "fingerprint" | "devicePin" | null>(null);
+
+  const lockTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    checkBiometricAvailability();
+    handleBiometricAuth(); // Try immediately on mount
+    
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        // Clear any existing timer when app becomes active
+        if (lockTimerRef.current) {
+          clearTimeout(lockTimerRef.current);
+          lockTimerRef.current = null;
+        }
+        handleBiometricAuth();
+      }
+    });
+
+    return () => {
+      if (lockTimerRef.current) {
+        clearTimeout(lockTimerRef.current);
+      }
+      subscription.remove();
+    };
+  }, []);
+
+  const checkBiometricAvailability = async () => {
+    const hasHardware = await LocalAuthentication.hasHardwareAsync();
+    const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+    
+    if (!hasHardware || !isEnrolled) {
+      setBiometricType("devicePin");
+      return;
+    }
+
+    const supportedTypes = await LocalAuthentication.supportedAuthenticationTypesAsync();
+    if (supportedTypes.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)) {
+      setBiometricType("face");
+    } else if (supportedTypes.includes(LocalAuthentication.AuthenticationType.FINGERPRINT)) {
+      setBiometricType("fingerprint");
+    } else {
+      setBiometricType("devicePin");
+    }
+  };
+
+  const handleBiometricAuth = async () => {
+    try {
+      setIsAuthenticating(true);
+      const result = await LocalAuthentication.authenticateAsync({
+        promptMessage: "Unlock your wallet",
+        disableDeviceFallback: false,
+        cancelLabel: "Use PIN instead",
+      });
+
+      if (result.success) {
+        await SecureStore.setItemAsync("isLocked", "false");
+        onUnlock();
+        router.replace("/(tabs)/home");
+      }
+    } catch (error) {
+      console.error("Authentication error:", error);
+    } finally {
+      setIsAuthenticating(false);
+    }
+  };
+
+  const handleDevicePinAuth = async () => {
+    try {
+      setIsAuthenticating(true);
+      const result = await LocalAuthentication.authenticateAsync({
+        promptMessage: "Enter your device PIN/password",
+        disableDeviceFallback: false,
+        fallbackLabel: "Use biometric instead",
+      });
+
+      if (result.success) {
+        await SecureStore.setItemAsync("isLocked", "false");
+        onUnlock();
+        router.replace("/(tabs)/home");
+      }
+    } catch (error) {
+      console.error("Device PIN auth error:", error);
+    } finally {
+      setIsAuthenticating(false);
+    }
+  };
+
+  return (
+    <View className="flex-1 justify-center items-center bg-black/90 p-5">
+      <View className="w-full bg-[#1E2A4A] rounded-2xl p-6">
+        <Text className="text-white text-xl font-semibold text-center mb-2">
+          Unlock Your Wallet
+        </Text>
+        
+        {biometricType === "face" && (
+          <>
+            <Text className="text-gray-400 text-base text-center mb-8">
+              Use Face ID to unlock your wallet
+            </Text>
+            <Pressable 
+              onPress={handleBiometricAuth} 
+              disabled={isAuthenticating}
+              className="py-4 rounded-xl bg-[#2A3A5A] items-center mb-5"
+            >
+              {isAuthenticating ? (
+                <ActivityIndicator color="#5CC6FF" />
+              ) : (
+                <Text className="text-blue-300 text-base font-medium">
+                  Use Face ID
+                </Text>
+              )}
+            </Pressable>
+          </>
+        )}
+
+        {biometricType === "fingerprint" && (
+          <>
+            <Text className="text-gray-400 text-base text-center mb-8">
+              Use your fingerprint to unlock your wallet
+            </Text>
+            <Pressable 
+              onPress={handleBiometricAuth} 
+              disabled={isAuthenticating}
+              className="py-4 rounded-xl bg-[#2A3A5A] items-center mb-5"
+            >
+              {isAuthenticating ? (
+                <ActivityIndicator color="#5CC6FF" />
+              ) : (
+                <Text className="text-blue-300 text-base font-medium">
+                  Use Fingerprint
+                </Text>
+              )}
+            </Pressable>
+          </>
+        )}
+
+        {(biometricType === "devicePin" || biometricType === null) && (
+          <>
+            <Text className="text-gray-400 text-base text-center mb-8">
+              Use your device PIN/password to unlock
+            </Text>
+            <GradientButton
+              onPress={handleDevicePinAuth}
+              disabled={isAuthenticating}
+              colors={["#EFEDCE", "#5CC6FF"]}
+              style={{ width: "100%", marginTop: 20 }}
+            >
+              {isAuthenticating ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text className="font-p_semibold_600 text-blue-200">
+                  Unlock with Device PIN
+                </Text>
+              )}
+            </GradientButton>
+          </>
+        )}
+      </View>
+    </View>
+  );
+};
+
+export default BiometricUnlockOverlay;
