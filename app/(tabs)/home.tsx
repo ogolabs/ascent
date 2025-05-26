@@ -342,3 +342,30 @@ export default function HomeScreen() {
     </SafeAreaView>
   );
 }
+
+
+
+
+
+  // useLoginWithEmail({
+  //   onLoginSuccess: (user: any, isNewUser?: boolean) => {
+  //     setIsNewUser(!!isNewUser);
+  //     if (isNewUser) {
+  //       // Handle new user flow
+  //     }
+  //   }
+  // });
+
+  // useLoginWithOAuth({
+  //   onSuccess: (user: any, isNewUser?: boolean) => {
+  //     setIsNewUser(!!isNewUser);
+  //     if (isNewUser) {
+  //       // Handle new user flow
+  //     }
+  //   },
+  // });
+
+  // // Only render the home screen if user is not new
+  // if (isNewUser || !user) {
+  //   return null; // Or you could return a loading screen or onboarding flow
+  // }

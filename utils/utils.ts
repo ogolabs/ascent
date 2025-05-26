@@ -1,3 +1,5 @@
+// import * as Clipboard from "expo-clipboard";
+
 // To handle masked email
 export const maskEmail = (email: any) => {
     if (!email || typeof email !== "string") return "Invalid email";
@@ -33,3 +35,8 @@ export const truncateWalletAddress = (address: string, startLength = 4, endLengt
     
     return `${prefix}${start}...${end}`;
   }
+
+   // Copy address to clipboard
+// export const copyToClipboard = async (item: any) => {
+//     await Clipboard.setStringAsync(item);
+// };

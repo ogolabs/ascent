@@ -1,5 +1,3 @@
-import * as Application from 'expo-application';
-import Constants from "expo-constants";
 import React, { useState } from "react";
 import { useFonts } from "expo-font";
 import { Slot } from "expo-router";
