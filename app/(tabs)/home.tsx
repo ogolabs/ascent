@@ -9,15 +9,12 @@ import {
   View,
   TouchableOpacity,
   ImageBackground,
-  Pressable,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import Feather from "@expo/vector-icons/Feather";
 import AntDesign from "@expo/vector-icons/AntDesign";
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
-import icons from "@/constants/icons";
 import GradientText from "@/components/GradientText";
 
 export default function HomeScreen() {
@@ -147,14 +144,14 @@ export default function HomeScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-primary">
+    <SafeAreaView className="flex-1 bg-primary pt-2">
       <ScrollView
-        className="flex-1 px-4 pt-2"
+        className="flex-1 px-4"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 20 }}
       >
         {/* Header */}
-        <View className="flex-row justify-between items-center mb-6 pt-2">
+        <View className="flex-row justify-between items-center mb-6">
           <TouchableOpacity
             className="flex-row items-center gap-3 flex-1"
             onPress={handleProfilePress}
