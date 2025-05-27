@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef } from "react";
-import { AppState, View, Text, Pressable, ActivityIndicator, Alert } from "react-native";
+import { AppState, View, Text, Pressable, ActivityIndicator, Alert, Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import * as LocalAuthentication from "expo-local-authentication";
 import { router } from "expo-router";
 import GradientButton from "@/components/GradientButton";
+import { Image } from "react-native";
+import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 
 const BiometricUnlockOverlay = ({ onUnlock }: { onUnlock: () => void }) => {
   const [isAuthenticating, setIsAuthenticating] = useState(false);
@@ -96,75 +98,67 @@ const BiometricUnlockOverlay = ({ onUnlock }: { onUnlock: () => void }) => {
   };
 
   return (
-    <View className="flex-1 justify-center items-center bg-black/90 p-5">
-      <View className="w-full bg-[#1E2A4A] rounded-2xl p-6">
-        <Text className="text-white text-xl font-semibold text-center mb-2">
-          Unlock Your Wallet
-        </Text>
-        
-        {biometricType === "face" && (
-          <>
-            <Text className="text-gray-400 text-base text-center mb-8">
-              Use Face ID to unlock your wallet
-            </Text>
-            <Pressable 
-              onPress={handleBiometricAuth} 
-              disabled={isAuthenticating}
-              className="py-4 rounded-xl bg-[#2A3A5A] items-center mb-5"
-            >
-              {isAuthenticating ? (
-                <ActivityIndicator color="#5CC6FF" />
-              ) : (
-                <Text className="text-blue-300 text-base font-medium">
-                  Use Face ID
-                </Text>
-              )}
-            </Pressable>
-          </>
-        )}
+    <View className="flex-1 justify-center items-center bg-primary">
+      {/* GIF Background */}
+      <Image
+        source={require("../assets/images/background.gif")}
+        className="absolute w-full h-full opacity-50"
+        resizeMode="cover"
+      />
 
-        {biometricType === "fingerprint" && (
-          <>
-            <Text className="text-gray-400 text-base text-center mb-8">
-              Use your fingerprint to unlock your wallet
-            </Text>
-            <Pressable 
-              onPress={handleBiometricAuth} 
-              disabled={isAuthenticating}
-              className="py-4 rounded-xl bg-[#2A3A5A] items-center mb-5"
-            >
-              {isAuthenticating ? (
-                <ActivityIndicator color="#5CC6FF" />
-              ) : (
-                <Text className="text-blue-300 text-base font-medium">
-                  Use Fingerprint
-                </Text>
-              )}
-            </Pressable>
-          </>
-        )}
+      {/* Semi-transparent overlay for faded background effect */}
+      <View className="absolute inset-0 bg-black/30" />
+      <View className="w-full px-4">
+        <View className="w-full justify-center h-96 bg-grey/20 backdrop-blur-sm rounded-3xl px-3 py-12 border border-white/10">
+          <Text className="text-white text-xl font-semibold text-center mb-2">
+            Unlock Your Wallet
+          </Text>
+          
+          {(biometricType === "face" || biometricType === "fingerprint") && (
+            <>
+              <Text className="text-gray-400 text-base text-center mb-8">
+                {Platform.OS === 'ios' ? 'Use Face ID or PIN to unlock your wallet' : 'Use your fingerprint to unlock your wallet'}
+              </Text>
+              <Pressable 
+                onPress={handleBiometricAuth} 
+                disabled={isAuthenticating}
+                className="py-6 rounded-xl items-center mb-5 justify-center"
+              >
+                {isAuthenticating ? (
+                  <ActivityIndicator color="#5CC6FF" />
+                ) : (
+                  <MaterialIcons
+                    name={Platform.OS === 'ios' ? "face" : "fingerprint"} 
+                    size={108} 
+                    color="#5CC6FF" 
+                  />
+                )}
+              </Pressable>
+            </>
+          )}
 
-        {(biometricType === "devicePin" || biometricType === null) && (
-          <>
-            <Text className="text-gray-400 text-base text-center mb-8">
-              Use your device PIN/password to unlock
-            </Text>
-            <GradientButton
-              onPress={handleDevicePinAuth}
-              disabled={isAuthenticating}
-              colors={["#EFEDCE", "#5CC6FF"]}
-              style={{ width: "100%", marginTop: 20 }}
-            >
-              {isAuthenticating ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text className="font-p_semibold_600 text-blue-200">
-                  Unlock with Device PIN
-                </Text>
-              )}
-            </GradientButton>
-          </>
-        )}
+          {(biometricType === "devicePin" || biometricType === null) && (
+            <>
+              <Text className="text-gray-400 text-base text-center mb-8">
+                Use your device PIN/password to unlock
+              </Text>
+              <GradientButton
+                onPress={handleDevicePinAuth}
+                disabled={isAuthenticating}
+                colors={["#EFEDCE", "#5CC6FF"]}
+                style={{ width: "100%", marginTop: 20 }}
+              >
+                {isAuthenticating ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text className="font-p_semibold_600 text-blue-200">
+                    Unlock with Device PIN
+                  </Text>
+                )}
+              </GradientButton>
+            </>
+          )}
+        </View>
       </View>
     </View>
   );
