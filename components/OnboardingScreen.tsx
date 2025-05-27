@@ -5,8 +5,7 @@ import { Redirect, useRouter } from "expo-router";
 import { useLoginWithEmail, useLoginWithOAuth, usePrivy } from "@privy-io/expo";
 import { Animated } from "react-native";
 import PagerView from 'react-native-pager-view';
-import { WalletCreationLoader } from "./WalletCreationLoader";
-import { FullScreenLoader } from "./FullScreenLoader";
+import { WalletLoginLoader } from "./WalletLoginLoader";
 
 const OnboardingScreen = () => {
   const { isReady, user } = usePrivy();
@@ -113,7 +112,7 @@ const OnboardingScreen = () => {
     isReady && (oauthState.status === "loading" ||
     emailLoginState.status === "submitting-code")
   )
-    return <FullScreenLoader />;
+    return <WalletLoginLoader />;
 
   if (isReady && user) return <Redirect href="/(tabs)/home" />;
 

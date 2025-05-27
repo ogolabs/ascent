@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { View, Text, Image, Animated } from "react-native";
+import { View, Image, Animated } from "react-native";
 
 export function FullScreenLoader() {
   const progressAnim = useRef(new Animated.Value(0)).current;

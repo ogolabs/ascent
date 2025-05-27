@@ -5,7 +5,7 @@ import { FullScreenLoader } from "@/components/FullScreenLoader";
 import { ErrorScreen } from "@/components/ErrorScreen";
 
 
-export default function AuthLayout() {
+export default function WalletLayout() {
 
   return (
     <AuthBoundary

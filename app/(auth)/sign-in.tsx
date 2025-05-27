@@ -602,15 +602,14 @@ const SignIn = () => {
 
             <Text className="text-grey text-sm mb-10 font-i_regular_400 text-center">
               Enable <Text className="font-p_bold_700">Face ID</Text> or{" "}
-              <Text className="font-p_bold_700">Fingerprint</Text> to quickly
-              lock and safely unlock your wallet. Your{" "}
-              <Text className="font-p_bold_700">private keys</Text> is encrypted
-              and stay on your device. Account automatically backed up with your
-              email and protected by{" "}
-              <Text className="font-p_bold_700">Privy</Text> - you can
-              automatically recover your account any time on any device.
+              <Text className="font-p_bold_700">Fingerprint</Text> for instant,
+              secure access to your wallet. Your{" "}
+              <Text className="font-p_bold_700">private keys</Text> remain
+              encrypted on your device while your account is automatically
+              backed up and protected by{" "}
+              <Text className="font-p_bold_700">Privy</Text>. Seamlessly recover
+              your wallet on any device, anytime.
             </Text>
-
             <View className="space-y-3">
               <GradientButton
                 onPress={handleEnableBiometrics}

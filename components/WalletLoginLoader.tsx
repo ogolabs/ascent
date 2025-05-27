@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { View, Text, Image, Animated } from "react-native";
 
-export function WalletCreationLoader() {
+export function WalletLoginLoader() {
   const progressAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -39,23 +39,27 @@ export function WalletCreationLoader() {
       <View className="absolute inset-0 bg-black/30" />
 
       <View className="w-full px-4">
-        <View className="w-full justify-center h-96 bg-grey/20 backdrop-blur-sm rounded-3xl px-5 py-12 border border-white/10">
-          <Text className="text-white text-lg mb-5 font-p_semibold_600">
-            Creating your secure wallet...
-          </Text>
-          <Text className="text-grey text-sm mb-5 font-i_regular_400">
-            Initializing encryption, securing keys locally.
-          </Text>
+          <View className="w-full justify-center h-96 bg-grey/20 backdrop-blur-sm rounded-3xl px-3 py-12 border border-white/10">
+            <Text className="text-white text-lg mb-5 font-p_semibold_600 self-center">
+              Accessing your secure wallet...
+            </Text>
+            <Text className="text-grey text-sm mb-5 font-i_regular_400">
+              Your <Text className="font-p_bold_700">private keys</Text> are
+              encrypted locally on your device.{" "}
+              <Text className="font-p_bold_700">Automatic recovery</Text> is
+              enabled through secure email backup — no seed phrases to remember
+              or lose.
+            </Text>
 
-          {/* Linear Progress Bar */}
-          <View className="w-full h-1.5 bg-secondary rounded-full overflow-hidden mt-4">
-            <Animated.View
-              className="h-full bg-blue-100"
-              style={{ width: progressWidth }}
-            />
+            {/* Linear Progress Bar */}
+            <View className="w-full h-1.5 bg-secondary rounded-full overflow-hidden mt-4">
+              <Animated.View
+                className="h-full bg-blue-100"
+                style={{ width: progressWidth }}
+              />
+            </View>
           </View>
         </View>
-      </View>
     </View>
   );
 }
