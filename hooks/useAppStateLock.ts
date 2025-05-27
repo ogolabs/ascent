@@ -1,10 +1,9 @@
-import { useEffect, useState, useRef } from 'react';
-import { AppState, Platform } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
 export const useAppStateLock = () => {
   const [appStateVisible, setAppStateVisible] = useState(AppState.currentState);
-  const lockTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     const handleAppStateChange = async (nextAppState: string) => {
@@ -16,25 +15,14 @@ export const useAppStateLock = () => {
       if (biometricsEnabled !== 'true') return;
       
       if (nextAppState === 'background' || nextAppState === 'inactive') {
-        // Start 30-second timer when app goes to background
-        lockTimerRef.current = setTimeout(async () => {
-          await SecureStore.setItemAsync('isLocked', 'true');
-        }, 15000) as unknown as NodeJS.Timeout; // 15 seconds
-      } else if (nextAppState === 'active') {
-        // Clear the timer if app comes back to foreground
-        if (lockTimerRef.current) {
-          clearTimeout(lockTimerRef.current);
-          lockTimerRef.current = null;
-        }
+        // Lock immediately when app goes to background
+        await SecureStore.setItemAsync('isLocked', 'true');
       }
     };
 
     const subscription = AppState.addEventListener('change', handleAppStateChange);
 
     return () => {
-      if (lockTimerRef.current) {
-        clearTimeout(lockTimerRef.current);
-      }
       subscription.remove();
     };
   }, []);
