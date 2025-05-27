@@ -1,0 +1,10 @@
+{
+	"Electroneum-testnet": {
+		"eUSDT": "",
+		"eUSDC": ""
+	},
+	"Electroneum": {
+        "eUSDT": "0xD70B4b2e14cBA41fE011ea0c7021B6E64d960d87",
+		"eUSDC": "0x74d64C56926E3D758404600B4B6f3954F4216e51"
+	}
+}

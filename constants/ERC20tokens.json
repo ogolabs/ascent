@@ -1,0 +1,14 @@
+{
+	"eUSDT": {
+		"id": "eUSDT",
+		"symbol": "USDT",
+		"name": "Wrapped USDT",
+		"decimals": 6
+	},
+    "eUSDC": {
+		"id": "eUSDC",
+		"symbol": "eUSDC",
+		"name": "Wrapped USDC ",
+		"decimals": 6
+	}
+}
