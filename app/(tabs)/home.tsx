@@ -1,7 +1,7 @@
 import { WalletAccount } from "@/types/types";
 import { truncateWalletAddress } from "@/utils/utils";
-import { usePrivy } from "@privy-io/expo";
-import React, { useState } from "react";
+import { usePrivy, useEmbeddedEthereumWallet } from "@privy-io/expo";
+import React, { useEffect, useState } from "react";
 import {
   Image,
   ScrollView,
@@ -9,6 +9,8 @@ import {
   View,
   TouchableOpacity,
   ImageBackground,
+  Alert,
+  RefreshControl,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -16,22 +18,25 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import Feather from "@expo/vector-icons/Feather";
 import AntDesign from "@expo/vector-icons/AntDesign";
 import GradientText from "@/components/GradientText";
+import TokenList from "@/components/TokenList";
+import { createPublicClientInstance } from "@/config/config";
+import { formatUnits } from "viem";
+import ERC20ABI from "@/constants/ERC20ABI.json";
+import axios from "axios";
+import { tokenDetails } from "@/constants/tokens";
+import { CoinMarketCapResponse, Token } from "@/types/interfaces";
+
+const publicClient = createPublicClientInstance();
 
 export default function HomeScreen() {
   const { user } = usePrivy();
-  const [balanceVisible, setBalanceVisible] = useState(true); // State for balance visibility
+  const { wallets } = useEmbeddedEthereumWallet();
 
-  // Toggle balance visibility
-  const toggleBalanceVisibility = () => {
-    setBalanceVisible(!balanceVisible);
-  };
-
-  // Main user properties
-  const userId = user?.id;
-  const userCreatedAt = user?.created_at;
-  const hasAcceptedTerms = user?.has_accepted_terms;
-  const isGuest = user?.is_guest;
-  const mfaMethods = user?.mfa_methods;
+  const [balanceVisible, setBalanceVisible] = useState<boolean>(true);
+  const [activeTab, setActiveTab] = useState<"tokens" | "nfts">("tokens");
+  const [tokens, setTokens] = useState<Token[]>([]);
+  const [totalBalance, setTotalBalance] = useState<number>(0);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
   // Google OAuth Account Data
   const googleAccount = user?.linked_accounts.find(
@@ -40,73 +45,154 @@ export default function HomeScreen() {
   const googleEmail = googleAccount?.email;
   const googleName = googleAccount?.name;
   const googleFirstName = googleName ? googleName.split(" ")[0] : null;
-  const googleSubject = googleAccount?.subject;
-  const googleType = googleAccount?.type;
-  const googleVerifiedAt = googleAccount?.verified_at;
-  const googleFirstVerifiedAt = googleAccount?.first_verified_at;
-  const googleLatestVerifiedAt = googleAccount?.latest_verified_at;
 
-  // Wallet Account Data
   const walletAccount = user?.linked_accounts.find(
     (account) => account.type === "wallet"
   ) as WalletAccount | undefined;
-  const walletAddress = walletAccount?.address;
+  const walletAddress = walletAccount?.address as `0x${string}` | undefined;
+
+  // Wallet Account Data
   const shortenAddress = truncateWalletAddress(walletAddress as string);
-  const walletChainId = walletAccount?.chain_id;
-  const walletChainType = walletAccount?.chain_type;
-  const walletConnectorType = walletAccount?.connector_type;
-  const walletDelegated = walletAccount?.delegated;
-  const walletId = walletAccount?.id;
-  const walletImported = walletAccount?.imported;
-  const walletRecoveryMethod = walletAccount?.recovery_method;
-  const walletType = walletAccount?.type;
-  const walletVerifiedAt = walletAccount?.verified_at;
-  const walletFirstVerifiedAt = walletAccount?.first_verified_at;
-  const walletLatestVerifiedAt = walletAccount?.latest_verified_at;
-  const walletClient = walletAccount?.wallet_client;
-  const walletClientType = walletAccount?.wallet_client_type;
-  const walletIndex = walletAccount?.wallet_index;
 
-  // Arrays for easier access
-  const linkedAccounts = user?.linked_accounts;
-  const totalLinkedAccounts = linkedAccounts?.length;
+  const getTokenBalances = async () => {
+    if (!walletAddress) return;
 
-  // Log all variables for verification
-  console.log("=== USER DATA ===");
-  console.log("User ID:", userId);
-  console.log("Created At:", userCreatedAt);
-  console.log("Has Accepted Terms:", hasAcceptedTerms);
-  console.log("Is Guest:", isGuest);
-  console.log("MFA Methods:", mfaMethods);
+    try {
+      setIsRefreshing(true);
 
-  console.log("\n=== GOOGLE ACCOUNT ===");
-  console.log("Email:", googleEmail);
-  console.log("Name:", googleName);
-  console.log("Subject:", googleSubject);
-  console.log("Type:", googleType);
-  console.log("Verified At:", googleVerifiedAt);
-  console.log("First Verified At:", googleFirstVerifiedAt);
-  console.log("Latest Verified At:", googleLatestVerifiedAt);
+      // Get ETN balance (native token)
+      const etnBalance = await publicClient.getBalance({
+        address: walletAddress,
+      });
 
-  console.log("\n=== WALLET ACCOUNT ===");
-  console.log("Address:", walletAddress);
-  console.log("Chain ID:", walletChainId);
-  console.log("Chain Type:", walletChainType);
-  console.log("Connector Type:", walletConnectorType);
-  console.log("Delegated:", walletDelegated);
-  console.log("ID:", walletId);
-  console.log("Imported:", walletImported);
-  console.log("Recovery Method:", walletRecoveryMethod);
-  console.log("Type:", walletType);
-  console.log("Verified At:", walletVerifiedAt);
-  console.log("First Verified At:", walletFirstVerifiedAt);
-  console.log("Latest Verified At:", walletLatestVerifiedAt);
-  console.log("Wallet Client:", walletClient);
-  console.log("Wallet Client Type:", walletClientType);
-  console.log("Wallet Index:", walletIndex);
+      // Get ERC20 token balances
+      const erc20Balances = await Promise.all(
+        tokenDetails
+          .filter(
+            (token): token is Token & { address: `0x${string}` } =>
+              !!token.address
+          )
+          .map(async (token) => {
+            try {
+              const balance = await publicClient.readContract({
+                address: token.address,
+                abi: ERC20ABI,
+                functionName: "balanceOf",
+                args: [walletAddress],
+              });
+              return balance;
+            } catch (error) {
+              console.error(
+                `Error fetching balance for ${token.symbol}:`,
+                error
+              );
+              return 0n;
+            }
+          })
+      );
 
-  console.log("\n=== SUMMARY ===");
-  console.log("Total Linked Accounts:", totalLinkedAccounts);
+      // Combine all token data with balances
+      const tokensData: Token[] = tokenDetails.map((token, index) => {
+        if (token.symbol === "ETN") {
+          return {
+            ...token,
+            balance: formatUnits(etnBalance, token.decimals),
+          };
+        } else {
+          const erc20Index = tokenDetails
+            .slice(0, index)
+            .filter((t) => t.address).length;
+          return {
+            ...token,
+            balance: formatUnits(
+              typeof erc20Balances[erc20Index] === "bigint"
+                ? erc20Balances[erc20Index]
+                : 0n,
+              token.decimals
+            ),
+          };
+        }
+      });
+
+      // Get prices from CoinMarketCap API
+      const tokenSymbols = tokenDetails.map((token) => token.symbol).join(",");
+      const response = await axios.get<CoinMarketCapResponse>(
+        "https://pro-api.coinmarketcap.com/v2/cryptocurrency/quotes/latest",
+        {
+          params: {
+            symbol: tokenSymbols,
+            convert: "USD",
+          },
+          headers: {
+            "X-CMC_PRO_API_KEY": process.env.EXPO_PUBLIC_COINMARKETCAP_API,
+            Accept: "application/json",
+            "Accept-Encoding": "deflate, gzip",
+          },
+        }
+      );
+
+      // Check if response data is valid
+      if (!response.data || !response.data.data) {
+        throw new Error("Invalid CoinMarketCap API response");
+      }
+
+      // Add USD values to tokens
+      const tokensWithPrices: Token[] = tokensData.map((token) => {
+        const tokenData = response.data.data[token.symbol.toUpperCase()];
+
+        // Check if token data exists and has quote
+        if (!tokenData || !tokenData[0] || !tokenData[0].quote?.USD) {
+          console.warn(`No price data available for ${token.symbol}`);
+          return {
+            ...token,
+            usdAmount: 0,
+            value: "$0.00",
+            amount: `${parseFloat(token.balance || "0").toFixed(4)} ${
+              token.symbol
+            }`,
+          };
+        }
+
+        const tokenPrice = tokenData[0].quote.USD.price || 0;
+        const tokenValue = tokenPrice * parseFloat(token.balance || "0");
+
+        return {
+          ...token,
+          usdAmount: tokenValue,
+          value: `$${tokenValue.toFixed(2)}`,
+          amount: `${parseFloat(token.balance || "0").toFixed(4)} ${
+            token.symbol
+          }`,
+        };
+      });
+
+      setTokens(tokensWithPrices);
+
+      // Calculate total balance
+      const total = tokensWithPrices.reduce(
+        (sum, token) => sum + (token.usdAmount || 0),
+        0
+      );
+      setTotalBalance(total);
+    } catch (error: any) {
+      console.error(
+        "CoinMarketCap API Error:",
+        error.response?.data || error.message
+      );
+      throw new Error("Failed to fetch token prices");
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    getTokenBalances();
+  }, [walletAddress]);
+
+  // Toggle balance visibility
+  const toggleBalanceVisibility = () => {
+    setBalanceVisible(!balanceVisible);
+  };
 
   const handleNotificationPress = () => {
     // Handle notification press
@@ -149,6 +235,12 @@ export default function HomeScreen() {
         className="flex-1 px-4"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 20 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={getTokenBalances}
+          />
+        }
       >
         {/* Header */}
         <View className="flex-row justify-between items-center mb-6">
@@ -171,7 +263,7 @@ export default function HomeScreen() {
                 className="text-white text-sm font-p_semibold_600"
                 numberOfLines={1}
               >
-                Hi, {googleFirstName || shortenAddress || "User"}
+                Hi, {googleFirstName || shortenAddress || googleEmail || "User"}
               </Text>
               <Text
                 className="text-white/70 text-xs font-i_light_300"
@@ -207,18 +299,16 @@ export default function HomeScreen() {
             </TouchableOpacity>
           </View>
         </View>
-
         {/* Wallet Value */}
         <View className="h-48 w-full rounded-2xl bg-secondary-200">
           <View className="flex-1 flex-row">
-            {/* Content with higher zIndex */}
             <View className="p-5 flex-1 justify-between z-10">
               <Text className="text-white text-lg font-p_regular_400">
                 Total Wallet Value
               </Text>
               <View className="flex-row gap-2 items-center">
                 <Text className="text-white text-3xl font-p_semibold_600">
-                  {balanceVisible ? "$ 141,012.7" : "•••••••"}
+                  {balanceVisible ? `$${totalBalance.toFixed(2)}` : "•••••••"}
                 </Text>
                 <TouchableOpacity onPress={toggleBalanceVisibility}>
                   {balanceVisible ? (
@@ -232,8 +322,6 @@ export default function HomeScreen() {
                 Real-time USD
               </Text>
             </View>
-
-            {/* Image with lower zIndex */}
             <ImageBackground
               source={require("../../assets/images/circle-shadow.png")}
               className="absolute right-0 h-full w-1/2 z-0"
@@ -252,16 +340,22 @@ export default function HomeScreen() {
           >
             <View className="bg-[#EFEDCE1A] w-20 h-14 justify-center items-center rounded-2xl">
               <GradientText
-                colors={["#5CC6FF", "#EFEDCE"]} 
-                style={{ fontFamily: "font-p_regular_400", textAlign: "center" }}
+                colors={["#5CC6FF", "#EFEDCE"]}
+                style={{
+                  fontFamily: "font-p_regular_400",
+                  textAlign: "center",
+                }}
               >
                 <AntDesign name="upload" size={24} />
               </GradientText>
-              
             </View>
             <GradientText
-              colors={["#5CC6FF", "#EFEDCE"]} 
-              style={{ fontSize: 14, fontFamily: "font-p_regular_400", textAlign: "center" }}
+              colors={["#5CC6FF", "#EFEDCE"]}
+              style={{
+                fontSize: 14,
+                fontFamily: "font-p_regular_400",
+                textAlign: "center",
+              }}
             >
               Send
             </GradientText>
@@ -274,17 +368,23 @@ export default function HomeScreen() {
             activeOpacity={0.7}
           >
             <View className="bg-[#EFEDCE1A] w-20 h-14 justify-center items-center rounded-2xl">
-            <GradientText
-                colors={["#5CC6FF", "#EFEDCE"]} 
-                style={{ fontFamily: "font-p_regular_400", textAlign: "center" }}
+              <GradientText
+                colors={["#5CC6FF", "#EFEDCE"]}
+                style={{
+                  fontFamily: "font-p_regular_400",
+                  textAlign: "center",
+                }}
               >
                 <AntDesign name="download" size={24} />
               </GradientText>
             </View>
             <GradientText
               colors={["#5CC6FF", "#EFEDCE"]}
-              style={{ fontSize: 14, fontFamily: "font-p_regular_400", textAlign: "center" }}
-
+              style={{
+                fontSize: 14,
+                fontFamily: "font-p_regular_400",
+                textAlign: "center",
+              }}
             >
               Receive
             </GradientText>
@@ -297,16 +397,23 @@ export default function HomeScreen() {
             activeOpacity={0.7}
           >
             <View className="bg-[#EFEDCE1A] w-20 h-14 justify-center items-center rounded-2xl">
-            <GradientText
-                colors={["#5CC6FF", "#EFEDCE"]} 
-                style={{ fontFamily: "font-p_regular_400", textAlign: "center" }}
+              <GradientText
+                colors={["#5CC6FF", "#EFEDCE"]}
+                style={{
+                  fontFamily: "font-p_regular_400",
+                  textAlign: "center",
+                }}
               >
                 <Ionicons name="card-outline" size={24} />
               </GradientText>
             </View>
             <GradientText
-              colors={["#5CC6FF", "#EFEDCE"]} 
-              style={{ fontSize: 14, fontFamily: "font-p_regular_400", textAlign: "center" }}
+              colors={["#5CC6FF", "#EFEDCE"]}
+              style={{
+                fontSize: 14,
+                fontFamily: "font-p_regular_400",
+                textAlign: "center",
+              }}
             >
               Buy
             </GradientText>
@@ -319,50 +426,79 @@ export default function HomeScreen() {
             activeOpacity={0.7}
           >
             <View className="bg-[#EFEDCE1A] w-20 h-14 justify-center items-center rounded-2xl">
-            <GradientText
-                colors={["#5CC6FF", "#EFEDCE"]} 
-                style={{ fontFamily: "font-p_regular_400", textAlign: "center" }}
+              <GradientText
+                colors={["#5CC6FF", "#EFEDCE"]}
+                style={{
+                  fontFamily: "font-p_regular_400",
+                  textAlign: "center",
+                }}
               >
-                <Feather name="refresh-ccw" size={26}/>
+                <Feather name="refresh-ccw" size={26} />
               </GradientText>
             </View>
             <GradientText
-              colors={["#5CC6FF", "#EFEDCE"]} 
-              style={{ fontSize: 14, fontFamily: "font-p_regular_400", textAlign: "center" }}
+              colors={["#5CC6FF", "#EFEDCE"]}
+              style={{
+                fontSize: 14,
+                fontFamily: "font-p_regular_400",
+                textAlign: "center",
+              }}
             >
               Swap
             </GradientText>
           </TouchableOpacity>
         </View>
-        {/* Tokens and NFTs*/}
+
+        {/* Tokens and NFTs tabs */}
+        <View className="mt-6">
+          <View className="flex-row border-b border-white/10 mb-4">
+            <TouchableOpacity
+              className={`flex-1 pb-3 ${
+                activeTab === "tokens" ? "border-b-2 border-[#5CC6FF]" : ""
+              }`}
+              onPress={() => setActiveTab("tokens")}
+            >
+              <Text
+                className={`text-center font-p_semibold_600 ${
+                  activeTab === "tokens" ? "text-white" : "text-white/50"
+                }`}
+              >
+                Tokens
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              className={`flex-1 pb-3 ${
+                activeTab === "nfts" ? "border-b-2 border-[#5CC6FF]" : ""
+              }`}
+              onPress={() => setActiveTab("nfts")}
+            >
+              <Text
+                className={`text-center font-p_semibold_600 ${
+                  activeTab === "nfts" ? "text-white" : "text-white/50"
+                }`}
+              >
+                NFTs
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {activeTab === "tokens" ? (
+            <TokenList tokens={tokens} />
+          ) : (
+            <View className="items-center justify-center py-10">
+              <MaterialCommunityIcons
+                name="image-off-outline"
+                size={40}
+                color="#FFFFFF50"
+              />
+              <Text className="text-white/50 mt-2 font-p_regular_400">
+                No NFTs found
+              </Text>
+            </View>
+          )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
-
-
-
-
-
-  // useLoginWithEmail({
-  //   onLoginSuccess: (user: any, isNewUser?: boolean) => {
-  //     setIsNewUser(!!isNewUser);
-  //     if (isNewUser) {
-  //       // Handle new user flow
-  //     }
-  //   }
-  // });
-
-  // useLoginWithOAuth({
-  //   onSuccess: (user: any, isNewUser?: boolean) => {
-  //     setIsNewUser(!!isNewUser);
-  //     if (isNewUser) {
-  //       // Handle new user flow
-  //     }
-  //   },
-  // });
-
-  // // Only render the home screen if user is not new
-  // if (isNewUser || !user) {
-  //   return null; // Or you could return a loading screen or onboarding flow
-  // }
