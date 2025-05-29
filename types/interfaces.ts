@@ -6,8 +6,18 @@ export interface Token {
   icon: any;
   balance?: string;
   usdAmount?: number;
-  value?: string;
-  amount?: string;
+  value: string;
+  amount: string; 
+}
+
+export interface TokenListProps {
+  tokens: Token[];
+  onTokenPress: (token: Token) => void; 
+}
+
+export interface TokenBalanceData {
+  tokens: Token[];
+  totalBalance: number;
 }
 
 export interface CoinMarketCapResponse {
