@@ -13,9 +13,10 @@ export const useAppStateLock = () => {
       setAppStateVisible(nextAppState as typeof appStateVisible);
 
       if (biometricsEnabled !== 'true') return;
-      
-      if (nextAppState === 'background' || nextAppState === 'inactive') {
-        // Lock immediately when app goes to background
+
+      // Only lock when app goes to background (not inactive)
+      // 'inactive' happens during navigation, 'background' means truly backgrounded
+      if (nextAppState === 'background') {
         await SecureStore.setItemAsync('isLocked', 'true');
       }
     };

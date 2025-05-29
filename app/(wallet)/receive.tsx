@@ -1,12 +1,15 @@
-import { View, Text } from 'react-native'
 import React from 'react'
+import { View, Text, SafeAreaView } from 'react-native'
 
-const Receive = () => {
+export default function Receive() {
   return (
-    <View>
+    <SafeAreaView className='flex-1 bg-primary'>
       <Text>Receive</Text>
-    </View>
+      <Text>Receive</Text>
+      <Text>Receive</Text>
+      <Text>Receive</Text>
+      <Text>Receive</Text>
+      <Text>Receive</Text>
+    </SafeAreaView>
   )
 }
-
-export default Receive

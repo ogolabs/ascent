@@ -51,36 +51,54 @@ const TABS: TabConfig[] = [
 ];
 
 export default function TabLayout() {
-  const [isLocked, setIsLocked] = useState(true);
+  const [isLocked, setIsLocked] = useState(false);
+  const [isInitialized, setIsInitialized] = useState(false);
   const { appStateVisible } = useAppStateLock();
 
   useEffect(() => {
     const checkLockStatus = async () => {
-      const locked = await SecureStore.getItemAsync("isLocked");
-      setIsLocked(locked === "true");
+      try {
+        const locked = await SecureStore.getItemAsync("isLocked");
+        setIsLocked(locked === "true");
+      } catch (error) {
+        console.error("Error checking lock status:", error);
+        setIsLocked(false);
+      } finally {
+        setIsInitialized(true);
+      }
     };
 
     checkLockStatus();
 
     const subscription = AppState.addEventListener("change", async (state) => {
+      // Only check lock status when app becomes active from background
       if (state === "active") {
-        await checkLockStatus();
+        try {
+          const locked = await SecureStore.getItemAsync("isLocked");
+          setIsLocked(locked === "true");
+        } catch (error) {
+          console.error("Error checking lock status on app state change:", error);
+        }
       }
     });
 
     return () => subscription.remove();
   }, []);
 
+  // // Don't render anything until we've checked the initial lock status
+  // if (!isInitialized) {
+  //   return <FullScreenLoader />;
+  // }
+
   if (isLocked) {
     return (
       <SafeAreaView className="flex-1 bg-primary">
-        <BiometricUnlockOverlay 
-          onUnlock={() => setIsLocked(false)}
-        />
+        <BiometricUnlockOverlay onUnlock={() => setIsLocked(false)} />
       </SafeAreaView>
     );
   }
-   return (
+
+  return (
     <>
       <SafeAreaView className="flex-1 bg-primary">
         <StatusBar barStyle="light-content" />
@@ -123,7 +141,7 @@ export default function TabLayout() {
           </Tabs>
         </AuthBoundary>
       </SafeAreaView>
-      {appStateVisible === "inactive" && <InactiveOverlay />}
+      {appStateVisible === "background" && <InactiveOverlay />}
     </>
   );
 }
