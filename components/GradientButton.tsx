@@ -33,7 +33,7 @@ const GradientButton: React.FC<GradientButtonProps> = ({
     >
       <LinearGradient
         colors={colors}
-        start={{ x: 0, y: 0 }}
+        start={{ x: 1, y: 2 }}
         end={{ x: 1, y: 0 }}
         style={[
           {
