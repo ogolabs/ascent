@@ -2,6 +2,7 @@
 module.exports = {
   content: ["./app/**/*.{js,jsx,ts,tsx}", "./components/**/*.{js,jsx,ts,tsx}"],
   presets: [require("nativewind/preset")],
+  lightMode: 'class',
   theme: {
     fontSize: {
       xs: ["12px", "120%"],
@@ -43,6 +44,14 @@ module.exports = {
         },
         waterspout: { DEFAULT: "#AAF1FF", 100: "#669199" },
         destructive: "#F21B1B",
+        light: {
+          primary: "#FFFFFF",
+          secondary: "#D9D9D9",
+          text: "#0F214D",
+          background: "#FFFFFF",
+          card: "#D9D9D9",
+          border: "#34C759",
+        },
       },
     },
   },

@@ -17,12 +17,15 @@ import { WalletAccount } from "@/types/types";
 import GradientButton from "@/components/GradientButton";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
+import { useTheme } from "@/contexts/ThemeContext";
 
 export default function Receive() {
   const [copied, setCopied] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const navigation = useNavigation();
   const qrCodeRef = useRef(null);
+
+  const { lightMode } = useTheme();
 
   // Privy hook
   const { user } = usePrivy();
@@ -92,7 +95,7 @@ export default function Receive() {
           Network: Electroneum Blockchain
         </Text>
       </View>
-      <View className="bg-grey/20 rounded-2xl p-1 mb-16 shadow-2xl shadow-grey/50">
+      <View className="bg-[#EFEDCE1A] rounded-2xl p-1 mb-16 shadow-2xl shadow-grey/50">
         <QRCode
           value={walletAddress}
           size={200}
@@ -104,7 +107,7 @@ export default function Receive() {
       </View>
 
       {/* Wallet Address */}
-      <View className="w-full bg-grey/20 rounded-xl px-12 py-3 mb-9 shadow-2xl shadow-grey/30">
+      <View className="w-full bg-[#EFEDCE1A] rounded-xl px-12 py-3 mb-9 shadow-2xl shadow-grey/30">
         <Text className="text-grey-100 text-xs text-center font-i_light_300">
           {walletAddress}
         </Text>
@@ -113,7 +116,7 @@ export default function Receive() {
   );
 
   return (
-    <SafeAreaView className="flex-1 pt-6 px-4 bg-primary">
+    <SafeAreaView className={`flex-1 pt-6 px-4 ${lightMode ? 'bg-light-background' : 'bg-light-text'}`}>
       {/* Header */}
       <View className="pt-2 pb-11">
         <TouchableOpacity
@@ -127,7 +130,7 @@ export default function Receive() {
       {/* Main Content */}
       <View className="flex-1 items-center">
         {/* Title */}
-        <Text className="text-lg font-p_semibold_600 text-white mb-7">
+        <Text className={`text-lg font-p_semibold_600 mb-7 ${lightMode ? "text-primary": "text-white"}`}>
           Receive Token
         </Text>
 

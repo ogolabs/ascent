@@ -1,7 +1,9 @@
+import { useTheme } from "@/contexts/ThemeContext";
 import React, { useEffect, useRef } from "react";
 import { View, Image, Animated } from "react-native";
 
 export function FullScreenLoader() {
+  const {lightMode} = useTheme();
   const progressAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
@@ -27,7 +29,7 @@ export function FullScreenLoader() {
   });
 
   return (
-    <View className="flex-1 justify-center items-center bg-primary">
+    <View className={`flex-1 justify-center items-center ${lightMode ? 'bg-light-background' : 'bg-primary'}`}>
       {/* Optional: GIF Background */}
       <Image
         source={require('../assets/images/background.gif')}

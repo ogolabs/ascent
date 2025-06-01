@@ -43,3 +43,23 @@ export interface CoinMarketCapResponse {
       notice: string | null;
     };
   }
+
+export interface LogoutModalProps {
+  visible: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+}
+
+export interface SettingsRowProps {
+  title: string;
+  onPress?: () => void;
+  rightComponent?: React.ReactNode;
+  showArrow?: boolean;
+}
+
+export interface ToggleSwitchProps {
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  disabled?: boolean;
+}
+

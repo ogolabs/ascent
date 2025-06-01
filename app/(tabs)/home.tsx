@@ -26,11 +26,13 @@ import { CoinMarketCapResponse, Token, TokenBalanceData } from "@/types/interfac
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { actionButtons } from "@/constants/actionButtons";
+import { useTheme } from "@/contexts/ThemeContext";
 
 const publicClient = createPublicClientInstance();
 
 export default function HomeScreen() {
   const { user } = usePrivy();
+  const { lightMode } = useTheme();
 
   const [balanceVisible, setBalanceVisible] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<"tokens" | "nfts">("tokens");
@@ -210,265 +212,301 @@ export default function HomeScreen() {
     refetch();
   };
 
-  // Token list item renderer
-  const renderTokenItem: ListRenderItem<Token> = ({ item: token }) => (
-    <TouchableOpacity
-      className="flex-row items-center justify-between py-4 bg-secondary-200 mb-3 p-3 rounded-lg"
-      onPress={() => handleTokenPress(token)}
-      activeOpacity={0.7}
-    >
-      <View className="flex-row items-center flex-1">
-        <View className="justify-center items-center bg-grey-100 h-12 w-12 mr-3 rounded-md">
-          <Image
-            source={token.icon}
-            className="w-10 h-10 rounded-full"
-            style={{ resizeMode: "cover" }}
+  // Static header component (only user info)
+  const renderStaticHeader = () => (
+    <View className="px-4">
+      {/* Header */}
+      <View className="flex-row justify-between items-center my-2">
+        <TouchableOpacity
+          className="flex-row items-center gap-3 flex-1"
+          activeOpacity={0.7}
+        >
+          <View className="relative">
+            <Image
+              source={require("../../assets/images/HolaPow1.jpeg")}
+              className="w-11 h-11 rounded-full"
+              style={{ resizeMode: "cover" }}
+            />
+            <View className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 rounded-full border-2 border-primary" />
+          </View>
+          <View className="flex-1">
+            <Text
+              className={`text-sm font-p_semibold_600 ${lightMode ? 'text-light-text' : 'text-white'}`}
+              numberOfLines={1}
+            >
+              Hi, {googleFirstName || shortenAddress || googleEmail || "User"}
+            </Text>
+            <Text
+              className={`text-xs font-i_light_300 ${lightMode ? 'text-light-text' : 'text-white/70'}`}
+              numberOfLines={1}
+            >
+              Welcome, let's enjoy DeFi
+            </Text>
+          </View>
+        </TouchableOpacity>
+
+        <View className="flex-row gap-4 ml-2">
+          <TouchableOpacity className="p-2 -m-2" activeOpacity={0.7}>
+            <Ionicons
+              name="notifications-outline"
+              size={24}
+              color={`${lightMode ? 'dark' : 'white'}`}
+            />
+          </TouchableOpacity>
+          <TouchableOpacity className="p-2 -m-2" activeOpacity={0.7}>
+            <MaterialCommunityIcons
+              name="line-scan"
+              size={24}
+              color={`${lightMode ? 'dark' : 'white'}`}
+            />
+          </TouchableOpacity>
+        </View>
+      </View>
+    </View>
+  );
+
+  // Scrollable content header (wallet value, actions, tabs)
+  const renderScrollableHeader = () => (
+    <View className="px-4">
+      {/* Wallet Value */}
+      <View className={`h-48 w-full rounded-2xl  mb-6 mt-2 ${lightMode ? 'bg-primary/40' : 'bg-secondary-200'}`}>
+        <View className="flex-1 flex-row">
+          <View className="p-5 flex-1 justify-between z-10">
+            <Text className={`text-lg font-p_regular_400 text-white`}>
+              Total Wallet Value
+            </Text>
+            <View className="flex-row gap-2 items-center">
+              {isLoading ? (
+                <ActivityIndicator size="small" color={`${lightMode ? 'dark' : 'white'}`} />
+              ) : (
+                <Text className={`text-3xl font-p_semibold_600 text-white`}>
+                  {balanceVisible
+                    ? `${tokenData?.totalBalance?.toFixed(2) || "0.00"}`
+                    : "•••••••"}
+                </Text>
+              )}
+              <TouchableOpacity
+                onPress={() => setBalanceVisible(!balanceVisible)}
+              >
+                {balanceVisible ? (
+                  <Feather name="eye" size={24} color="white" />
+                ) : (
+                  <Feather name="eye-off" size={24} color="white" />
+                )}
+              </TouchableOpacity>
+            </View>
+            <Text className={`font-p_regular_400 opacity-70 ${lightMode ? 'text-light-text' : 'text-white'}`} >
+              Real-time USD
+            </Text>
+          </View>
+          <ImageBackground
+            source={require("../../assets/images/circle-shadow.png")}
+            className="absolute right-0 h-full w-1/2 z-0"
+            resizeMode="cover"
           />
         </View>
-        <View className="flex-1">
+      </View>
+
+      {/* Action Buttons */}
+      <View className="flex-row justify-between mb-6">
+        {actionButtons.map((action: any, index: any) => (
+          <TouchableOpacity
+            key={index}
+            className="items-center gap-2"
+            activeOpacity={0.7}
+            onPress={action.route}
+          >
+            <View className={`w-20 h-14 justify-center items-center rounded-2xl ${lightMode ? 'bg-primary/40' : 'bg-[#EFEDCE1A]'}`}>
+              <GradientText
+                colors={["#5CC6FF", "#EFEDCE"]}
+                style={{
+                  fontFamily: "font-p_regular_400",
+                  textAlign: "center",
+                }}
+              >
+                {action.icon}
+              </GradientText>
+            </View>
+            <GradientText
+              colors={["#5CC6FF", `${lightMode ? "#5CC6FF":"#EFEDCE"}`]}
+              style={{
+                fontSize: 14,
+                fontFamily: "font-p_regular_400",
+                textAlign: "center",
+              }}
+            >
+              {action.label}
+            </GradientText>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {/* Tokens and NFTs tabs */}
+      <View className="flex-row border-b border-white/10 mb-4">
+        {["tokens", "nfts"].map((tab) => (
+          <TouchableOpacity
+            key={tab}
+            className={`flex-1 pb-3 ${
+              activeTab === tab ? "border-b-2 border-[#5CC6FF]" : ""
+            }`}
+            onPress={() => setActiveTab(tab as "tokens" | "nfts")}
+          >
+            <Text
+              className={`text-center font-p_semibold_600 ${
+                activeTab === tab ? `${lightMode ? 'text-primary' : 'text-grey-100'}` : `${lightMode ? 'text-grey-100' : 'text-primary'}`
+              }`}
+            >
+              {tab.toUpperCase()}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
+  );
+
+  // Token list item renderer
+  const renderTokenItem: ListRenderItem<Token> = ({ item: token }) => (
+    <View className="px-4">
+      <TouchableOpacity
+        className={`flex-row items-center justify-between py-4 mb-3 p-3 rounded-lg ${lightMode ? "bg-primary/50": "bg-secondary-200"}`}
+        onPress={() => handleTokenPress(token)}
+        activeOpacity={0.7}
+      >
+        <View className="flex-row items-center flex-1">
+          <View className="justify-center items-center bg-grey-100 h-12 w-12 mr-3 rounded-md">
+            <Image
+              source={token.icon}
+              className="w-10 h-10 rounded-full"
+              style={{ resizeMode: "cover" }}
+            />
+          </View>
+          <View className="flex-1">
+            <Text className="text-white font-p_semibold_600 text-base">
+              {token.symbol}
+            </Text>
+            <Text className="text-white/70 font-p_regular_400 text-sm">
+              {token.name}
+            </Text>
+          </View>
+        </View>
+        <View className="items-end">
           <Text className="text-white font-p_semibold_600 text-base">
-            {token.symbol}
+          {token.amount}
+
           </Text>
           <Text className="text-white/70 font-p_regular_400 text-sm">
-            {token.name}
+          {token.value}
+
           </Text>
         </View>
-      </View>
-      <View className="items-end">
-        <Text className="text-white font-p_semibold_600 text-base">
-        {token.amount}
-
-        </Text>
-        <Text className="text-white/70 font-p_regular_400 text-sm">
-        {token.value}
-
-        </Text>
-      </View>
-    </TouchableOpacity>
+      </TouchableOpacity>
+    </View>
   );
 
   const renderEmptyTokens = () => (
-    <View className="items-center justify-center py-10">
+    <View className="items-center justify-center py-10 px-4">
       <MaterialCommunityIcons
         name="wallet-outline"
         size={40}
-        color="#FFFFFF50"
+        color={`${lightMode ? 'dark' : '#FFFFFF50'}`}
+
       />
-      <Text className="text-white/50 mt-2 font-p_regular_400">
+      <Text className={`mt-2 font-p_regular_400 ${lightMode ? "text-light-text":"text-white/50"}`}>
         No tokens found
       </Text>
     </View>
   );
 
-  const renderTokensContent = () => {
-    if (isLoading) {
-      return (
-        <View className="items-center justify-center py-10">
-          <ActivityIndicator size="large" color="#5CC6FF" />
-          <Text className="text-white/70 mt-2 font-p_regular_400">
-            Loading tokens...
-          </Text>
-        </View>
-      );
-    }
+  const renderLoadingTokens = () => (
+    <View className="items-center justify-center py-10 px-4">
+      <ActivityIndicator size="large" color={`${lightMode ? 'dark' : '#5CC6FF'}`}/>
+      <Text className="text-white/70 mt-2 font-p_regular_400">
+        Loading tokens...
+      </Text>
+    </View>
+  );
 
-    if (isError) {
-      return (
-        <View className="items-center justify-center py-10">
-          <MaterialCommunityIcons
-            name="alert-circle-outline"
-            size={40}
-            color="#FF6B6B"
-          />
-          <Text className="text-white/70 mt-2 font-p_regular_400">
-            Error loading tokens
-          </Text>
-          <TouchableOpacity
-            className="mt-2 bg-[#5CC6FF] px-4 py-2 rounded-lg"
-            onPress={handleRefresh}
-          >
-            <Text className="text-white font-p_semibold_600">Retry</Text>
-          </TouchableOpacity>
-        </View>
-      );
-    }
-
-    return (
-      <FlatList
-        data={tokenData?.tokens || []}
-        renderItem={renderTokenItem}
-        keyExtractor={(item) => item.symbol}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={renderEmptyTokens}
-        onRefresh={handleRefresh}
-        refreshing={isRefetching}
-        contentContainerStyle={{ paddingBottom: 20 }}
-        ItemSeparatorComponent={null}
+  const renderErrorTokens = () => (
+    <View className="items-center justify-center py-10 px-4">
+      <MaterialCommunityIcons
+        name="alert-circle-outline"
+        size={40}
+        color={`${lightMode ? 'dark' : '#FF6B6B'}`}
       />
-    );
+      <Text className={` mt-2 font-p_regular_400 ${lightMode ? 'text-light-text' : 'text-white/70'}`}>
+        Error loading tokens
+      </Text>
+      <TouchableOpacity
+        className="mt-2 bg-[#5CC6FF] px-4 py-2 rounded-lg"
+        onPress={handleRefresh}
+      >
+        <Text className="text-white font-p_semibold_600">Retry</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  const renderNFTsEmpty = () => (
+    <View className="items-center justify-center py-10 px-4">
+      <MaterialCommunityIcons
+        name="image-off-outline"
+        size={40}
+        color={`${lightMode ? 'dark' : '#FFFFFF50'}`}
+      />
+      <Text className={`mt-2 font-p_regular_400 ${lightMode ? "text-primary":"text-white/50"}`}>
+        No NFTs found
+      </Text>
+    </View>
+  );
+
+  // Get data for FlatList based on active tab and loading state
+  const getFlatListData = () => {
+    if (activeTab === "tokens") {
+      if (isLoading) return [{ type: 'loading' }];
+      if (isError) return [{ type: 'error' }];
+      return tokenData?.tokens || [];
+    } else {
+      return [{ type: 'nfts-empty' }];
+    }
+  };
+
+  // Render different item types
+  const renderItem: ListRenderItem<any> = ({ item }) => {
+    if (item.type === 'loading') return renderLoadingTokens();
+    if (item.type === 'error') return renderErrorTokens();
+    if (item.type === 'nfts-empty') return renderNFTsEmpty();
+    return renderTokenItem({
+      item,
+      index: 0,
+      separators: {
+        highlight: function (): void {
+          throw new Error("Function not implemented.");
+        },
+        unhighlight: function (): void {
+          throw new Error("Function not implemented.");
+        },
+        updateProps: function (select: "leading" | "trailing", newProps: any): void {
+          throw new Error("Function not implemented.");
+        }
+      }
+    });
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-primary pt-2">
-      <View className="flex-1 px-4">
-        {/* Header */}
-        <View className="flex-row justify-between items-center mb-6">
-          <TouchableOpacity
-            className="flex-row items-center gap-3 flex-1"
-            activeOpacity={0.7}
-          >
-            <View className="relative">
-              <Image
-                source={require("../../assets/images/HolaPow1.jpeg")}
-                className="w-11 h-11 rounded-full"
-                style={{ resizeMode: "cover" }}
-              />
-              <View className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 rounded-full border-2 border-primary" />
-            </View>
-            <View className="flex-1">
-              <Text
-                className="text-white text-sm font-p_semibold_600"
-                numberOfLines={1}
-              >
-                Hi, {googleFirstName || shortenAddress || googleEmail || "User"}
-              </Text>
-              <Text
-                className="text-white/70 text-xs font-i_light_300"
-                numberOfLines={1}
-              >
-                Welcome, let's enjoy DeFi
-              </Text>
-            </View>
-          </TouchableOpacity>
-
-          <View className="flex-row gap-4 ml-2">
-            <TouchableOpacity className="p-2 -m-2" activeOpacity={0.7}>
-              <Ionicons
-                name="notifications-outline"
-                size={24}
-                color="#E7E9ED"
-              />
-            </TouchableOpacity>
-            <TouchableOpacity className="p-2 -m-2" activeOpacity={0.7}>
-              <MaterialCommunityIcons
-                name="line-scan"
-                size={24}
-                color="#E7E9ED"
-              />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Wallet Value */}
-        <View className="h-48 w-full rounded-2xl bg-secondary-200 mb-6">
-          <View className="flex-1 flex-row">
-            <View className="p-5 flex-1 justify-between z-10">
-              <Text className="text-white text-lg font-p_regular_400">
-                Total Wallet Value
-              </Text>
-              <View className="flex-row gap-2 items-center">
-                {isLoading ? (
-                  <ActivityIndicator size="small" color="white" />
-                ) : (
-                  <Text className="text-white text-3xl font-p_semibold_600">
-                    {balanceVisible
-                      ? `$${tokenData?.totalBalance?.toFixed(2) || "0.00"}`
-                      : "•••••••"}
-                  </Text>
-                )}
-                <TouchableOpacity
-                  onPress={() => setBalanceVisible(!balanceVisible)}
-                >
-                  {balanceVisible ? (
-                    <Feather name="eye" size={24} color="white" />
-                  ) : (
-                    <Feather name="eye-off" size={24} color="white" />
-                  )}
-                </TouchableOpacity>
-              </View>
-              <Text className="text-white font-p_regular_400 opacity-70">
-                Real-time USD
-              </Text>
-            </View>
-            <ImageBackground
-              source={require("../../assets/images/circle-shadow.png")}
-              className="absolute right-0 h-full w-1/2 z-0"
-              resizeMode="cover"
-            />
-          </View>
-        </View>
-
-        {/* Action Buttons */}
-        <View className="flex-row justify-between mb-6">
-          {actionButtons.map((action: any, index: any) => (
-            <TouchableOpacity
-              key={index}
-              className="items-center gap-2"
-              activeOpacity={0.7}
-              onPress={action.route}
-            >
-              <View className="bg-[#EFEDCE1A] w-20 h-14 justify-center items-center rounded-2xl">
-                <GradientText
-                  colors={["#5CC6FF", "#EFEDCE"]}
-                  style={{
-                    fontFamily: "font-p_regular_400",
-                    textAlign: "center",
-                  }}
-                >
-                  {action.icon}
-                </GradientText>
-              </View>
-              <GradientText
-                colors={["#5CC6FF", "#EFEDCE"]}
-                style={{
-                  fontSize: 14,
-                  fontFamily: "font-p_regular_400",
-                  textAlign: "center",
-                }}
-              >
-                {action.label}
-              </GradientText>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Tokens and NFTs tabs */}
-        <View className="flex-1 pb-14">
-          <View className="flex-row border-b border-white/10 mb-4">
-            {["tokens", "nfts"].map((tab) => (
-              <TouchableOpacity
-                key={tab}
-                className={`flex-1 pb-3 ${
-                  activeTab === tab ? "border-b-2 border-[#5CC6FF]" : ""
-                }`}
-                onPress={() => setActiveTab(tab as "tokens" | "nfts")}
-              >
-                <Text
-                  className={`text-center font-p_semibold_600 ${
-                    activeTab === tab ? "text-white" : "text-white/50"
-                  }`}
-                >
-                  {tab.toUpperCase()}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          {activeTab === "tokens" ? (
-            renderTokensContent()
-          ) : (
-            <View className="items-center justify-center py-10">
-              <MaterialCommunityIcons
-                name="image-off-outline"
-                size={40}
-                color="#FFFFFF50"
-              />
-              <Text className="text-white/50 mt-2 font-p_regular_400">
-                No NFTs found
-              </Text>
-            </View>
-          )}
-        </View>
+    <SafeAreaView className={`flex-1 ${lightMode ? 'bg-light-background' : 'bg-primary'}`}>
+      <View className="flex-1">
+        {renderStaticHeader()}
+        <FlatList
+          data={getFlatListData()}
+          renderItem={renderItem}
+          keyExtractor={(item, index) => item.symbol || `${item.type}-${index}`}
+          ListHeaderComponent={renderScrollableHeader}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={activeTab === "tokens" ? renderEmptyTokens : renderNFTsEmpty}
+          onRefresh={handleRefresh}
+          refreshing={isRefetching}
+          contentContainerStyle={{ paddingBottom: 20 }}
+          ItemSeparatorComponent={null}
+        />
       </View>
     </SafeAreaView>
   );
