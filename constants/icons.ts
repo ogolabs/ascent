@@ -4,4 +4,6 @@ export default {
     buy: require("../assets/icons/buy.png"),
     swap: require("../assets/icons/swap.png"),
     google: require("../assets/icons/google.png"),
+    padlock: require("../assets/icons/padlock.png"),
+
 };

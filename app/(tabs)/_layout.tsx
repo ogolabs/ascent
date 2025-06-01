@@ -14,6 +14,7 @@ import BiometricUnlockOverlay from "@/components/BiometricUnlockOverlay";
 import { useAppStateLock } from "@/hooks/useAppStateLock";
 import { InactiveOverlay } from "@/components/InactiveOverlay";
 import { TabConfig } from "@/types/types";
+import { useTheme } from "@/contexts/ThemeContext";
 
 // Constants
 const COLORS = {
@@ -54,6 +55,7 @@ export default function TabLayout() {
   const [isLocked, setIsLocked] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
   const { appStateVisible } = useAppStateLock();
+  const { lightMode } = useTheme();
 
   useEffect(() => {
     const checkLockStatus = async () => {
@@ -77,7 +79,10 @@ export default function TabLayout() {
           const locked = await SecureStore.getItemAsync("isLocked");
           setIsLocked(locked === "true");
         } catch (error) {
-          console.error("Error checking lock status on app state change:", error);
+          console.error(
+            "Error checking lock status on app state change:",
+            error
+          );
         }
       }
     });
@@ -100,47 +105,51 @@ export default function TabLayout() {
 
   return (
     <>
-      <SafeAreaView className="flex-1 bg-primary">
-        <StatusBar barStyle="light-content" />
-        <AuthBoundary
-          loading={<FullScreenLoader />}
-          error={(error) => <ErrorScreen error={error} />}
-          unauthenticated={<Redirect href="/(auth)/sign-in" />}
+      <StatusBar
+        barStyle={lightMode ? "dark-content" : "light-content"}
+        className={`${lightMode ? "bg-white" : "bg-primary"}`}
+      />
+      <AuthBoundary
+        loading={<FullScreenLoader />}
+        error={(error) => <ErrorScreen error={error} />}
+        unauthenticated={<Redirect href="/(auth)/sign-in" />}
+      >
+        <Tabs
+          screenOptions={{
+            headerShown: false,
+            tabBarActiveTintColor: lightMode
+              ? COLORS.background
+              : COLORS.active,
+            tabBarInactiveTintColor: COLORS.inactive,
+            tabBarStyle: {
+              backgroundColor: lightMode ? "#FFFFFF" : COLORS.background,
+              height: TAB_BAR_HEIGHT,
+              position: "absolute",
+              bottom: 0,
+              left: 0,
+              right: 0,
+              borderTopWidth: 0,
+            },
+            tabBarLabelStyle: {
+              fontSize: 12,
+              fontWeight: "600",
+              marginTop: 4,
+            },
+          }}
         >
-          <Tabs
-            screenOptions={{
-              headerShown: false,
-              tabBarActiveTintColor: COLORS.active,
-              tabBarInactiveTintColor: COLORS.inactive,
-              tabBarStyle: {
-                backgroundColor: COLORS.background,
-                height: TAB_BAR_HEIGHT,
-                position: "absolute",
-                bottom: 0,
-                left: 0,
-                right: 0,
-                borderTopWidth: 0,
-              },
-              tabBarLabelStyle: {
-                fontSize: 12,
-                fontWeight: "600",
-                marginTop: 4,
-              },
-            }}
-          >
-            {TABS.map((tab) => (
-              <Tabs.Screen
-                key={tab.name}
-                name={tab.name}
-                options={{
-                  title: tab.title,
-                  tabBarIcon: ({ color }) => tab.icon(color),
-                }}
-              />
-            ))}
-          </Tabs>
-        </AuthBoundary>
-      </SafeAreaView>
+          {TABS.map((tab) => (
+            <Tabs.Screen
+              key={tab.name}
+              name={tab.name}
+              options={{
+                title: tab.title,
+                tabBarIcon: ({ color }) => tab.icon(color),
+              }}
+            />
+          ))}
+        </Tabs>
+      </AuthBoundary>
+
       {appStateVisible === "background" && <InactiveOverlay />}
     </>
   );

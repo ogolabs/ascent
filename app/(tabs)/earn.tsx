@@ -5,9 +5,12 @@ import Animated from "react-native-reanimated";
 import { WalletAccount } from "@/types/types";
 import { truncateWalletAddress } from "@/utils/utils";
 import { useEmbeddedEthereumWallet, usePrivy } from "@privy-io/expo";
+import { useTheme } from "@/contexts/ThemeContext";
 
 export default function Earn() {
   const { user } = usePrivy();
+  const { lightMode } = useTheme();
+
   // user's embedded wallet
 const {wallets} = useEmbeddedEthereumWallet();
 // Main user properties
@@ -91,12 +94,14 @@ console.log("Wallet Index:", walletIndex);
 
 console.log("\n=== SUMMARY ===");
 console.log("Total Linked Accounts:", totalLinkedAccounts);
+
+
+
   return (
-    <SafeAreaView className="h-full bg-primary">
+    <SafeAreaView className={`h-full ${lightMode ? 'bg-light-background' : 'bg-primary'}`}>
       <ScrollView>
-        <Text className="text-white-100">Hello</Text>
-        
+        <Text className={`${lightMode ? 'text-light-text' : 'text-grey-100'}`}>Earn</Text>
       </ScrollView>
     </SafeAreaView>
-  );
+  )
 }
