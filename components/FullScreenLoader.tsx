@@ -39,8 +39,8 @@ export function FullScreenLoader() {
 
       <View className="z-10 items-center w-64">
         <Image
-          source={require('../assets/images/ascent-logo.png')}
-          className="w-32 h-32 mb-8"
+          source={require('../assets/images/full-logo-white.png')}
+          className="w-72 h-72"
           resizeMode="contain"
         />
 

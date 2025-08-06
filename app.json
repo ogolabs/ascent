@@ -4,7 +4,7 @@
     "slug": "ascent",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/ascent-logo.png",
+    "icon": "./assets/images/ascent-logo-blue.png",
     "scheme": "ascent",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -20,7 +20,7 @@
     "android": {
       "newArchEnabled": true,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/ascent-logo.png",
+        "foregroundImage": "./assets/images/ascent-logo-white.png",
         "backgroundColor": "#0F214D"
       },
       "permissions": [
@@ -35,7 +35,7 @@
     "web": {
       "bundler": "metro",
       "output": "static",
-      "favicon": "./assets/images/ascent-logo.png"
+      "favicon": "./assets/images/ascent-logo-white.png"
     },
     "plugins": [
       "expo-router",
@@ -48,7 +48,7 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/ascent-logo.png",
+          "image": "./assets/images/ascent-logo-white.png",
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#0F214D"

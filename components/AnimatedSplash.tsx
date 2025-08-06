@@ -72,8 +72,8 @@ export default function AnimatedSplash({ onFinish }: AnimatedSplashProps) {
       {/* Logo Image*/}
       <AnimatedView className="flex-1 justify-center items-center" style={{ opacity: logoOpacity }}>
         <Image 
-          source={require('../assets/images/ascent-logo.png')}
-          className="w-48 h-48"
+          source={require('../assets/images/full-logo-white.png')}
+          className="w-64 h-64"
           resizeMode="contain"
         />
       </AnimatedView>
