@@ -40,7 +40,7 @@ const OnboardingScreen = () => {
     {
       id: 3,
       title: "Send & Receive ETN",
-      description: "Seamlessly manage ETN, stablecoins, NFTs and more on the Electroneum network.",
+      description: "Build credit scores, seamlessly manage ETN, stablecoins, and more on the Electroneum Smart Chain.",
       image: require("../assets/images/onboarding-3.gif"),
     },
   ];

@@ -92,7 +92,7 @@ export default function Receive() {
       {/* Wallet Info */}
       <View className="items-center mb-7">
         <Text className="text-sm text-grey-100">
-          Network: Electroneum Blockchain
+          Network: ETN-SC (ETNevm)
         </Text>
       </View>
       <View className="bg-[#EFEDCE1A] rounded-2xl p-1 mb-16 shadow-2xl shadow-grey/50">

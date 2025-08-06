@@ -35,7 +35,6 @@ export default function HomeScreen() {
   const { lightMode } = useTheme();
 
   const [balanceVisible, setBalanceVisible] = useState<boolean>(true);
-  const [activeTab, setActiveTab] = useState<"tokens" | "nfts">("tokens");
 
   const googleAccount = user?.linked_accounts.find(
     (account) => account.type === "google_oauth"
@@ -265,7 +264,7 @@ export default function HomeScreen() {
     </View>
   );
 
-  // Scrollable content header (wallet value, actions, tabs)
+  // Scrollable content header (wallet value, actions)
   const renderScrollableHeader = () => (
     <View className="px-4">
       {/* Wallet Value */}
@@ -341,25 +340,11 @@ export default function HomeScreen() {
         ))}
       </View>
 
-      {/* Tokens and NFTs tabs */}
-      <View className="flex-row border-b border-white/10 mb-4">
-        {["tokens", "nfts"].map((tab) => (
-          <TouchableOpacity
-            key={tab}
-            className={`flex-1 pb-3 ${
-              activeTab === tab ? "border-b-2 border-[#5CC6FF]" : ""
-            }`}
-            onPress={() => setActiveTab(tab as "tokens" | "nfts")}
-          >
-            <Text
-              className={`text-center font-p_semibold_600 ${
-                activeTab === tab ? `${lightMode ? 'text-primary' : 'text-grey-100'}` : `${lightMode ? 'text-grey-100' : 'text-primary'}`
-              }`}
-            >
-              {tab.toUpperCase()}
-            </Text>
-          </TouchableOpacity>
-        ))}
+      {/* Assets Heading */}
+      <View className="mb-4">
+        <Text className={`text-xl font-p_semibold_600 ${lightMode ? 'text-light-text' : 'text-white'}`}>
+          Assets
+        </Text>
       </View>
     </View>
   );
@@ -445,35 +430,17 @@ export default function HomeScreen() {
     </View>
   );
 
-  const renderNFTsEmpty = () => (
-    <View className="items-center justify-center py-10 px-4">
-      <MaterialCommunityIcons
-        name="image-off-outline"
-        size={40}
-        color={`${lightMode ? 'dark' : '#FFFFFF50'}`}
-      />
-      <Text className={`mt-2 font-p_regular_400 ${lightMode ? "text-primary":"text-white/50"}`}>
-        No NFTs found
-      </Text>
-    </View>
-  );
-
-  // Get data for FlatList based on active tab and loading state
+  // Get data for FlatList based on loading state
   const getFlatListData = () => {
-    if (activeTab === "tokens") {
-      if (isLoading) return [{ type: 'loading' }];
-      if (isError) return [{ type: 'error' }];
-      return tokenData?.tokens || [];
-    } else {
-      return [{ type: 'nfts-empty' }];
-    }
+    if (isLoading) return [{ type: 'loading' }];
+    if (isError) return [{ type: 'error' }];
+    return tokenData?.tokens || [];
   };
 
   // Render different item types
   const renderItem: ListRenderItem<any> = ({ item }) => {
     if (item.type === 'loading') return renderLoadingTokens();
     if (item.type === 'error') return renderErrorTokens();
-    if (item.type === 'nfts-empty') return renderNFTsEmpty();
     return renderTokenItem({
       item,
       index: 0,
@@ -501,7 +468,7 @@ export default function HomeScreen() {
           keyExtractor={(item, index) => item.symbol || `${item.type}-${index}`}
           ListHeaderComponent={renderScrollableHeader}
           showsVerticalScrollIndicator={false}
-          ListEmptyComponent={activeTab === "tokens" ? renderEmptyTokens : renderNFTsEmpty}
+          ListEmptyComponent={renderEmptyTokens}
           onRefresh={handleRefresh}
           refreshing={isRefetching}
           contentContainerStyle={{ paddingBottom: 20 }}

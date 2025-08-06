@@ -526,7 +526,7 @@ const SignIn = () => {
             </Text>
             <Text className="text-grey text-center text-sm font-i_regular_400">
               You're all set to explore ETN and manage other crypto securely on
-              Electroneum Network.
+              Electroneum Smart Chain.
             </Text>
 
             <View className="mb-8 mt-12 justify-center items-center bg-[#EFEDCE4D] rounded-lg py-6">
