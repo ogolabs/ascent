@@ -1,4 +1,4 @@
-import { Redirect, Tabs } from "expo-router";
+import { Redirect, Stack, Tabs } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { StatusBar, Platform, AppState } from "react-native";
 import Entypo from "@expo/vector-icons/Entypo";

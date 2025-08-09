@@ -17,25 +17,22 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import Feather from "@expo/vector-icons/Feather";
 import GradientText from "@/components/GradientText";
-import { createPublicClientInstance } from "@/config/config";
-import { formatUnits } from "viem";
-import ERC20ABI from "@/constants/ERC20ABI.json";
-import axios from "axios";
-import { tokenDetails } from "@/constants/tokens";
-import { CoinMarketCapResponse, Token, TokenBalanceData } from "@/types/interfaces";
-import { router } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
-import { actionButtons } from "@/constants/actionButtons";
+import { Token } from "@/types/interfaces";
+import { router, useNavigation } from "expo-router";
+import { getActionButtons } from "@/constants/actionButtons";
 import { useTheme } from "@/contexts/ThemeContext";
-
-const publicClient = createPublicClientInstance();
+import SendTokensModal from "@/modals/SendTokensModal/SendTokensModal";
+import { useTokenBalances } from "@/hooks/useTokenBalances";
 
 export default function HomeScreen() {
+  const navigation = useNavigation();
   const { user } = usePrivy();
   const { lightMode } = useTheme();
 
   const [balanceVisible, setBalanceVisible] = useState<boolean>(true);
+  const [showSendTokensModal, setShowSendTokensModal] = useState<boolean>(false);
 
+  // Extract user info
   const googleAccount = user?.linked_accounts.find(
     (account) => account.type === "google_oauth"
   );
@@ -49,130 +46,7 @@ export default function HomeScreen() {
   const walletAddress = walletAccount?.address as `0x${string}` | undefined;
   const shortenAddress = truncateWalletAddress(walletAddress as string);
 
-  const getTokenBalances = async (): Promise<TokenBalanceData> => {
-    if (!walletAddress) {
-      throw new Error("No wallet address available");
-    }
-
-    try {
-      const etnBalance = await publicClient.getBalance({
-        address: walletAddress,
-      });
-
-      const erc20Balances = await Promise.all(
-        tokenDetails
-          .filter(
-            (token): token is Token & { address: `0x${string}` } =>
-              !!token.address
-          )
-          .map(async (token) => {
-            try {
-              const balance = await publicClient.readContract({
-                address: token.address,
-                abi: ERC20ABI,
-                functionName: "balanceOf",
-                args: [walletAddress],
-              });
-              return balance;
-            } catch (error) {
-              console.error(
-                `Error fetching balance for ${token.symbol}:`,
-                error
-              );
-              return 0n;
-            }
-          })
-      );
-
-      const tokensData: Token[] = tokenDetails.map((token, index) => {
-        if (token.symbol === "ETN") {
-          return {
-            ...token,
-            balance: formatUnits(etnBalance, token.decimals),
-          };
-        } else {
-          const erc20Index = tokenDetails
-            .slice(0, index)
-            .filter((t) => t.address).length;
-          return {
-            ...token,
-            balance: formatUnits(
-              typeof erc20Balances[erc20Index] === "bigint"
-                ? erc20Balances[erc20Index]
-                : 0n,
-              token.decimals
-            ),
-          };
-        }
-      });
-
-      const tokenSymbols = tokenDetails.map((token) => token.symbol).join(",");
-      const response = await axios.get<CoinMarketCapResponse>(
-        "https://pro-api.coinmarketcap.com/v2/cryptocurrency/quotes/latest",
-        {
-          params: {
-            symbol: tokenSymbols,
-            convert: "USD",
-          },
-          headers: {
-            "X-CMC_PRO_API_KEY": process.env.EXPO_PUBLIC_COINMARKETCAP_API,
-            Accept: "application/json",
-            "Accept-Encoding": "deflate, gzip",
-          },
-        }
-      );
-
-      if (!response.data || !response.data.data) {
-        throw new Error("Invalid CoinMarketCap API response");
-      }
-
-      const tokensWithPrices: Token[] = tokensData.map((token) => {
-        const tokenData = response.data.data[token.symbol.toUpperCase()];
-
-        if (!tokenData || !tokenData[0] || !tokenData[0].quote?.USD) {
-          console.warn(`No price data available for ${token.symbol}`);
-          return {
-            ...token,
-            usdAmount: 0,
-            value: "$0.00",
-            amount: `${parseFloat(token.balance || "0").toFixed(2)} ${
-              token.symbol
-            }`,
-          };
-        }
-
-        const tokenPrice = tokenData[0].quote.USD.price || 0;
-        const tokenValue = tokenPrice * parseFloat(token.balance || "0");
-
-        return {
-          ...token,
-          usdAmount: tokenValue,
-          value: `$${tokenValue.toFixed(2)}`,
-          amount: `${parseFloat(token.balance || "0").toFixed(2)} ${
-            token.symbol
-          }`,
-        };
-      });
-
-      const totalBalance = tokensWithPrices.reduce(
-        (sum, token) => sum + (token.usdAmount || 0),
-        0
-      );
-
-      return {
-        tokens: tokensWithPrices,
-        totalBalance,
-      };
-    } catch (error: any) {
-      console.error(
-        "CoinMarketCap API Error:",
-        error.response?.data || error.message
-      );
-      throw error;
-    }
-  };
-
-  // TanStack Query for token balances
+  // Use the custom hook for token balances
   const {
     data: tokenData,
     isLoading,
@@ -180,12 +54,19 @@ export default function HomeScreen() {
     error,
     refetch,
     isRefetching,
-  } = useQuery({
-    queryKey: ["tokenBalances", walletAddress],
-    queryFn: getTokenBalances,
+  } = useTokenBalances(walletAddress, {
     enabled: !!walletAddress,
     staleTime: 30000, // 30 seconds
-    refetchInterval: 900000, // Refetch every 15 minute
+    refetchInterval: 900000, // Refetch every 15 minutes
+  });
+
+  // Get action buttons with handlers
+  const actionButtons = getActionButtons({
+    onSendPress: () => setShowSendTokensModal(true),
+    onBuyPress: () => {
+      // Buy functionality here
+      console.log("Buy pressed");
+    },
   });
 
   const handleTokenPress = (token: Token) => {
@@ -230,13 +111,17 @@ export default function HomeScreen() {
           </View>
           <View className="flex-1">
             <Text
-              className={`text-sm font-p_semibold_600 ${lightMode ? 'text-light-text' : 'text-white'}`}
+              className={`text-sm font-p_semibold_600 ${
+                lightMode ? "text-light-text" : "text-white"
+              }`}
               numberOfLines={1}
             >
               Hi, {googleFirstName || shortenAddress || googleEmail || "User"}
             </Text>
             <Text
-              className={`text-xs font-i_light_300 ${lightMode ? 'text-light-text' : 'text-white/70'}`}
+              className={`text-xs font-i_light_300 ${
+                lightMode ? "text-light-text" : "text-white/70"
+              }`}
               numberOfLines={1}
             >
               Welcome, let's enjoy DeFi
@@ -249,14 +134,14 @@ export default function HomeScreen() {
             <Ionicons
               name="notifications-outline"
               size={24}
-              color={`${lightMode ? 'dark' : 'white'}`}
+              color={`${lightMode ? "dark" : "white"}`}
             />
           </TouchableOpacity>
           <TouchableOpacity className="p-2 -m-2" activeOpacity={0.7}>
             <MaterialCommunityIcons
               name="line-scan"
               size={24}
-              color={`${lightMode ? 'dark' : 'white'}`}
+              color={`${lightMode ? "dark" : "white"}`}
             />
           </TouchableOpacity>
         </View>
@@ -268,7 +153,11 @@ export default function HomeScreen() {
   const renderScrollableHeader = () => (
     <View className="px-4">
       {/* Wallet Value */}
-      <View className={`h-48 w-full rounded-2xl  mb-6 mt-2 ${lightMode ? 'bg-primary/40' : 'bg-secondary-200'}`}>
+      <View
+        className={`h-48 w-full rounded-2xl  mb-6 mt-2 ${
+          lightMode ? "bg-primary/40" : "bg-secondary-200"
+        }`}
+      >
         <View className="flex-1 flex-row">
           <View className="p-5 flex-1 justify-between z-10">
             <Text className={`text-lg font-p_regular_400 text-white`}>
@@ -276,11 +165,14 @@ export default function HomeScreen() {
             </Text>
             <View className="flex-row gap-2 items-center">
               {isLoading ? (
-                <ActivityIndicator size="small" color={`${lightMode ? 'dark' : 'white'}`} />
+                <ActivityIndicator
+                  size="small"
+                  color={`${lightMode ? "dark" : "white"}`}
+                />
               ) : (
                 <Text className={`text-3xl font-p_semibold_600 text-white`}>
                   {balanceVisible
-                    ? `${tokenData?.totalBalance?.toFixed(2) || "0.00"}`
+                    ? `$ ${tokenData?.totalBalance?.toFixed(2) || "$ 0.00"}`
                     : "•••••••"}
                 </Text>
               )}
@@ -294,7 +186,11 @@ export default function HomeScreen() {
                 )}
               </TouchableOpacity>
             </View>
-            <Text className={`font-p_regular_400 opacity-70 ${lightMode ? 'text-light-text' : 'text-white'}`} >
+            <Text
+              className={`font-p_regular_400 opacity-70 ${
+                lightMode ? "text-light-text" : "text-white"
+              }`}
+            >
               Real-time USD
             </Text>
           </View>
@@ -315,7 +211,11 @@ export default function HomeScreen() {
             activeOpacity={0.7}
             onPress={action.route}
           >
-            <View className={`w-20 h-14 justify-center items-center rounded-2xl ${lightMode ? 'bg-primary/40' : 'bg-[#EFEDCE1A]'}`}>
+            <View
+              className={`w-20 h-14 justify-center items-center rounded-2xl ${
+                lightMode ? "bg-primary/40" : "bg-[#EFEDCE1A]"
+              }`}
+            >
               <GradientText
                 colors={["#5CC6FF", "#EFEDCE"]}
                 style={{
@@ -327,7 +227,7 @@ export default function HomeScreen() {
               </GradientText>
             </View>
             <GradientText
-              colors={["#5CC6FF", `${lightMode ? "#5CC6FF":"#EFEDCE"}`]}
+              colors={["#5CC6FF", `${lightMode ? "#5CC6FF" : "#EFEDCE"}`]}
               style={{
                 fontSize: 14,
                 fontFamily: "font-p_regular_400",
@@ -342,7 +242,11 @@ export default function HomeScreen() {
 
       {/* Assets Heading */}
       <View className="mb-4">
-        <Text className={`text-xl font-p_semibold_600 ${lightMode ? 'text-light-text' : 'text-white'}`}>
+        <Text
+          className={`text-xl font-p_semibold_600 ${
+            lightMode ? "text-light-text" : "text-white"
+          }`}
+        >
           Assets
         </Text>
       </View>
@@ -353,7 +257,9 @@ export default function HomeScreen() {
   const renderTokenItem: ListRenderItem<Token> = ({ item: token }) => (
     <View className="px-4">
       <TouchableOpacity
-        className={`flex-row items-center justify-between py-4 mb-3 p-3 rounded-lg ${lightMode ? "bg-primary/50": "bg-secondary-200"}`}
+        className={`flex-row items-center justify-between py-4 mb-3 p-3 rounded-lg ${
+          lightMode ? "bg-primary/50" : "bg-secondary-200"
+        }`}
         onPress={() => handleTokenPress(token)}
         activeOpacity={0.7}
       >
@@ -376,12 +282,10 @@ export default function HomeScreen() {
         </View>
         <View className="items-end">
           <Text className="text-white font-p_semibold_600 text-base">
-          {token.amount}
-
+            {token.amount}
           </Text>
           <Text className="text-white/70 font-p_regular_400 text-sm">
-          {token.value}
-
+            {token.value}
           </Text>
         </View>
       </TouchableOpacity>
@@ -393,10 +297,13 @@ export default function HomeScreen() {
       <MaterialCommunityIcons
         name="wallet-outline"
         size={40}
-        color={`${lightMode ? 'dark' : '#FFFFFF50'}`}
-
+        color={`${lightMode ? "dark" : "#FFFFFF50"}`}
       />
-      <Text className={`mt-2 font-p_regular_400 ${lightMode ? "text-light-text":"text-white/50"}`}>
+      <Text
+        className={`mt-2 font-p_regular_400 ${
+          lightMode ? "text-light-text" : "text-white/50"
+        }`}
+      >
         No tokens found
       </Text>
     </View>
@@ -404,7 +311,10 @@ export default function HomeScreen() {
 
   const renderLoadingTokens = () => (
     <View className="items-center justify-center py-10 px-4">
-      <ActivityIndicator size="large" color={`${lightMode ? 'dark' : '#5CC6FF'}`}/>
+      <ActivityIndicator
+        size="large"
+        color={`${lightMode ? "dark" : "#5CC6FF"}`}
+      />
       <Text className="text-white/70 mt-2 font-p_regular_400">
         Loading tokens...
       </Text>
@@ -416,9 +326,13 @@ export default function HomeScreen() {
       <MaterialCommunityIcons
         name="alert-circle-outline"
         size={40}
-        color={`${lightMode ? 'dark' : '#FF6B6B'}`}
+        color={`${lightMode ? "dark" : "#FF6B6B"}`}
       />
-      <Text className={` mt-2 font-p_regular_400 ${lightMode ? 'text-light-text' : 'text-white/70'}`}>
+      <Text
+        className={` mt-2 font-p_regular_400 ${
+          lightMode ? "text-light-text" : "text-white/70"
+        }`}
+      >
         Error loading tokens
       </Text>
       <TouchableOpacity
@@ -432,15 +346,15 @@ export default function HomeScreen() {
 
   // Get data for FlatList based on loading state
   const getFlatListData = () => {
-    if (isLoading) return [{ type: 'loading' }];
-    if (isError) return [{ type: 'error' }];
+    if (isLoading) return [{ type: "loading" }];
+    if (isError) return [{ type: "error" }];
     return tokenData?.tokens || [];
   };
 
   // Render different item types
   const renderItem: ListRenderItem<any> = ({ item }) => {
-    if (item.type === 'loading') return renderLoadingTokens();
-    if (item.type === 'error') return renderErrorTokens();
+    if (item.type === "loading") return renderLoadingTokens();
+    if (item.type === "error") return renderErrorTokens();
     return renderTokenItem({
       item,
       index: 0,
@@ -451,15 +365,20 @@ export default function HomeScreen() {
         unhighlight: function (): void {
           throw new Error("Function not implemented.");
         },
-        updateProps: function (select: "leading" | "trailing", newProps: any): void {
+        updateProps: function (
+          select: "leading" | "trailing",
+          newProps: any
+        ): void {
           throw new Error("Function not implemented.");
-        }
-      }
+        },
+      },
     });
   };
 
   return (
-    <SafeAreaView className={`flex-1 ${lightMode ? 'bg-light-background' : 'bg-primary'}`}>
+    <SafeAreaView
+      className={`flex-1 ${lightMode ? "bg-light-background" : "bg-primary"}`}
+    >
       <View className="flex-1">
         {renderStaticHeader()}
         <FlatList
@@ -475,6 +394,13 @@ export default function HomeScreen() {
           ItemSeparatorComponent={null}
         />
       </View>
+
+      {/* SendTokensModal */}
+      <SendTokensModal
+        visible={showSendTokensModal}
+        onClose={() => setShowSendTokensModal(false)}
+        navigation={navigation}
+      />
     </SafeAreaView>
   );
 }

@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useFonts } from "expo-font";
 import { Slot } from "expo-router";
 import { PrivyProvider } from "@privy-io/expo";
-import { electroneumTestnet } from "viem/chains";
+import {  electroneum } from "viem/chains";
 import "react-native-reanimated";
 import "../global.css";
 import AnimatedSplash from "@/components/AnimatedSplash";
@@ -50,7 +50,7 @@ export default function RootLayout() {
       <PrivyProvider
         appId={process.env.EXPO_PUBLIC_PRIVY_APP_ID as string}
         clientId={process.env.EXPO_PUBLIC_PRIVY_CLIENT_ID}
-        supportedChains={[electroneumTestnet]}
+        supportedChains={[electroneum]}
         config={{
           embedded: {
             ethereum: {
