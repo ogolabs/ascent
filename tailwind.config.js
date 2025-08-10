@@ -2,7 +2,7 @@
 module.exports = {
   content: ["./app/**/*.{js,jsx,ts,tsx}", "./components/**/*.{js,jsx,ts,tsx}"],
   presets: [require("nativewind/preset")],
-  lightMode: 'class',
+  darkMode: 'class',
   theme: {
     fontSize: {
       xs: ["12px", "120%"],
@@ -42,7 +42,10 @@ module.exports = {
         green: {
           DEFAULT: "#34C759",
         },
-        waterspout: { DEFAULT: "#AAF1FF", 100: "#669199" },
+        waterspout: { 
+          DEFAULT: "#AAF1FF", 
+          100: "#669199" 
+        },
         destructive: "#F21B1B",
         light: {
           primary: "#FFFFFF",
@@ -53,6 +56,13 @@ module.exports = {
           border: "#34C759",
         },
       },
+      // Add textColor to make sure waterspout works with text- prefix
+      textColor: {
+        waterspout: {
+          DEFAULT: "#AAF1FF",
+          100: "#669199"
+        }
+      }
     },
   },
   plugins: [],

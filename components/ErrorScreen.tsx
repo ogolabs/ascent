@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text} from "react-native";
 import GradientButton from "@/components/GradientButton";
-import { useTheme } from "@/contexts/ThemeContext";
+
 import { usePrivy } from "@privy-io/expo";
 import { useRouter } from "expo-router";
 
@@ -11,7 +11,7 @@ import { useRouter } from "expo-router";
  * @param {Error} props.error - The error object from AuthBoundary
  */
 export function ErrorScreen({ error }: { error: Error }) {
-  const { lightMode } = useTheme();
+  
   const { isReady, user, logout } = usePrivy();
   const router = useRouter();
 
@@ -36,12 +36,12 @@ export function ErrorScreen({ error }: { error: Error }) {
   };
 
   return (
-    <View className={`flex-1 justify-center items-center ${lightMode ? 'bg-light-background' : 'bg-primary'} p-6`}>
+    <View className={`flex-1 justify-center items-center ${darkMode ? 'bg-light-background' : 'bg-primary'} p-6`}>
       {/* Subtle animated background */}
-      <View className={`absolute inset-0 w-full h-full opacity-20 bg-gradient-to-br ${lightMode ? 'from-dark-secondary to-dark-primary' : 'from-[#5CC6FF] to-[#EFEDCE]'}`} />
+      <View className={`absolute inset-0 w-full h-full opacity-20 bg-gradient-to-br ${darkMode ? 'from-dark-secondary to-dark-primary' : 'from-[#5CC6FF] to-[#EFEDCE]'}`} />
       
       {/* Main card */}
-      <View className={`w-full max-w-sm items-center p-8 rounded-2xl ${lightMode ? 'bg-dark-card' : 'bg-primary'} border ${lightMode ? 'border-dark-border' : 'border-[#5CC6FF]/20'} shadow-xl z-10 space-y-6`}>
+      <View className={`w-full max-w-sm items-center p-8 rounded-2xl ${darkMode ? 'bg-dark-card' : 'bg-primary'} border ${darkMode ? 'border-dark-border' : 'border-[#5CC6FF]/20'} shadow-xl z-10 space-y-6`}>
         {/* Header */}
         <View className="items-center space-y-2">
           <Text className="text-3xl font-p_semibold_600 text-[#EFEDCE]">

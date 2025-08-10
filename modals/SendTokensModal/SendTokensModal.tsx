@@ -7,7 +7,6 @@ import {
 import { BlurView } from 'expo-blur';
 import { usePrivy } from "@privy-io/expo";
 import { useEmbeddedEthereumWallet } from '@privy-io/expo';
-import { useTheme } from "@/contexts/ThemeContext";
 import { SendTokensModalProps, Token, WalletAccount } from "@/types/interfaces";
 import { validateAddress } from "@/utils/walletUtils";
 import { ELECTRONEUM_EXPLORER } from "@/constants/blockchain";
@@ -26,7 +25,6 @@ const SendTokensModal: React.FC<SendTokensModalProps> = ({
   onClose,
   navigation,
 }) => {
-  const { lightMode } = useTheme();
   const { user } = usePrivy();
   const { wallets } = useEmbeddedEthereumWallet();
   const wallet = wallets[0];
@@ -45,7 +43,7 @@ const SendTokensModal: React.FC<SendTokensModalProps> = ({
   const walletAddress = walletAccount?.address as `0x${string}` | undefined;
 
   // Custom hooks
-  const { data: tokenData, isLoading } = useTokenBalances(walletAddress, visible);
+  const { data: tokenData, isLoading } = useTokenBalances(walletAddress);
   const { gasEstimate, isEstimating } = useGasEstimation(
     wallet, selectedToken, recipientAddress, amount, walletAddress
   );
@@ -178,7 +176,6 @@ const SendTokensModal: React.FC<SendTokensModalProps> = ({
               onBack={handleGoBack}
               onClose={handleClose}
               onViewExplorer={handleViewOnExplorer}
-              lightMode={lightMode}
             />
           ) : showPreview ? (
             <TransactionPreview
@@ -191,7 +188,6 @@ const SendTokensModal: React.FC<SendTokensModalProps> = ({
               onConfirm={handleConfirmTransaction}
               isSending={isSending}
               error={error}
-              lightMode={lightMode}
             />
           ) : (
             <SendTokenForm
@@ -205,7 +201,6 @@ const SendTokensModal: React.FC<SendTokensModalProps> = ({
               onPreview={handlePreviewTransaction}
               onClose={handleClose}
               error={error}
-              lightMode={lightMode}
               isLoading={isLoading}
             />
           )}
@@ -215,7 +210,6 @@ const SendTokensModal: React.FC<SendTokensModalProps> = ({
             onClose={() => setShowTokenSelector(false)}
             tokens={tokenData?.tokens || []}
             onSelectToken={setSelectedToken}
-            lightMode={lightMode}
           />
         </BlurView>
     </Modal>

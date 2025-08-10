@@ -1,4 +1,4 @@
-import { useTheme } from "@/contexts/ThemeContext";
+
 import { SettingsRowProps, ToggleSwitchProps } from "@/types/interfaces";
 import { Ionicons } from "@expo/vector-icons";
 import { Switch, Text, TouchableOpacity, View } from "react-native";
@@ -9,7 +9,7 @@ export const SettingsRow: React.FC<SettingsRowProps> = ({
     rightComponent,
     showArrow = false,
   }) => {
-    const { lightMode } = useTheme();
+    
     
     return (
       <TouchableOpacity
@@ -17,7 +17,7 @@ export const SettingsRow: React.FC<SettingsRowProps> = ({
       className="flex-row items-center justify-between py-4"
       disabled={!onPress}
     >
-      <Text className={`text-base font-i_regular_400 ${lightMode ? 'text-light-text' : 'text-white'}`}>
+      <Text className={`text-base font-i_regular_400 ${darkMode ? 'text-light-text' : 'text-white'}`}>
         {title}
       </Text>
         <View className="flex-row items-center">

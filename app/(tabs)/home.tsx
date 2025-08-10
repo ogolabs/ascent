@@ -20,14 +20,12 @@ import GradientText from "@/components/GradientText";
 import { Token } from "@/types/interfaces";
 import { router, useNavigation } from "expo-router";
 import { getActionButtons } from "@/constants/actionButtons";
-import { useTheme } from "@/contexts/ThemeContext";
 import SendTokensModal from "@/modals/SendTokensModal/SendTokensModal";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
 
 export default function HomeScreen() {
   const navigation = useNavigation();
   const { user } = usePrivy();
-  const { lightMode } = useTheme();
 
   const [balanceVisible, setBalanceVisible] = useState<boolean>(true);
   const [showSendTokensModal, setShowSendTokensModal] = useState<boolean>(false);
@@ -111,17 +109,13 @@ export default function HomeScreen() {
           </View>
           <View className="flex-1">
             <Text
-              className={`text-sm font-p_semibold_600 ${
-                lightMode ? "text-light-text" : "text-white"
-              }`}
+              className="text-sm font-p_semibold_600 text-white"
               numberOfLines={1}
             >
               Hi, {googleFirstName || shortenAddress || googleEmail || "User"}
             </Text>
             <Text
-              className={`text-xs font-i_light_300 ${
-                lightMode ? "text-light-text" : "text-white/70"
-              }`}
+              className="text-xs font-i_light_300 text-white/70"
               numberOfLines={1}
             >
               Welcome, let's enjoy DeFi
@@ -134,14 +128,14 @@ export default function HomeScreen() {
             <Ionicons
               name="notifications-outline"
               size={24}
-              color={`${lightMode ? "dark" : "white"}`}
+              color="white"
             />
           </TouchableOpacity>
           <TouchableOpacity className="p-2 -m-2" activeOpacity={0.7}>
             <MaterialCommunityIcons
               name="line-scan"
               size={24}
-              color={`${lightMode ? "dark" : "white"}`}
+              color="white"
             />
           </TouchableOpacity>
         </View>
@@ -154,23 +148,21 @@ export default function HomeScreen() {
     <View className="px-4">
       {/* Wallet Value */}
       <View
-        className={`h-48 w-full rounded-2xl  mb-6 mt-2 ${
-          lightMode ? "bg-primary/40" : "bg-secondary-200"
-        }`}
+        className="h-48 w-full rounded-2xl mb-6 mt-2 bg-secondary-200"
       >
         <View className="flex-1 flex-row">
           <View className="p-5 flex-1 justify-between z-10">
-            <Text className={`text-lg font-p_regular_400 text-white`}>
+            <Text className="text-lg font-p_regular_400 text-white">
               Total Wallet Value
             </Text>
             <View className="flex-row gap-2 items-center">
               {isLoading ? (
                 <ActivityIndicator
                   size="small"
-                  color={`${lightMode ? "dark" : "white"}`}
+                  color="white"
                 />
               ) : (
-                <Text className={`text-3xl font-p_semibold_600 text-white`}>
+                <Text className="text-3xl font-p_semibold_600 text-white">
                   {balanceVisible
                     ? `$ ${tokenData?.totalBalance?.toFixed(2) || "$ 0.00"}`
                     : "•••••••"}
@@ -187,9 +179,7 @@ export default function HomeScreen() {
               </TouchableOpacity>
             </View>
             <Text
-              className={`font-p_regular_400 opacity-70 ${
-                lightMode ? "text-light-text" : "text-white"
-              }`}
+              className="font-p_regular_400 opacity-70 text-white"
             >
               Real-time USD
             </Text>
@@ -212,9 +202,7 @@ export default function HomeScreen() {
             onPress={action.route}
           >
             <View
-              className={`w-20 h-14 justify-center items-center rounded-2xl ${
-                lightMode ? "bg-primary/40" : "bg-[#EFEDCE1A]"
-              }`}
+              className="w-20 h-14 justify-center items-center rounded-2xl bg-[#EFEDCE1A]"
             >
               <GradientText
                 colors={["#5CC6FF", "#EFEDCE"]}
@@ -227,7 +215,7 @@ export default function HomeScreen() {
               </GradientText>
             </View>
             <GradientText
-              colors={["#5CC6FF", `${lightMode ? "#5CC6FF" : "#EFEDCE"}`]}
+              colors={["#5CC6FF", "#EFEDCE"]}
               style={{
                 fontSize: 14,
                 fontFamily: "font-p_regular_400",
@@ -243,9 +231,7 @@ export default function HomeScreen() {
       {/* Assets Heading */}
       <View className="mb-4">
         <Text
-          className={`text-xl font-p_semibold_600 ${
-            lightMode ? "text-light-text" : "text-white"
-          }`}
+          className="text-xl font-p_semibold_600 text-white"
         >
           Assets
         </Text>
@@ -257,9 +243,7 @@ export default function HomeScreen() {
   const renderTokenItem: ListRenderItem<Token> = ({ item: token }) => (
     <View className="px-4">
       <TouchableOpacity
-        className={`flex-row items-center justify-between py-4 mb-3 p-3 rounded-lg ${
-          lightMode ? "bg-primary/50" : "bg-secondary-200"
-        }`}
+        className="flex-row items-center justify-between py-4 mb-3 p-3 rounded-lg bg-secondary-200"
         onPress={() => handleTokenPress(token)}
         activeOpacity={0.7}
       >
@@ -297,12 +281,10 @@ export default function HomeScreen() {
       <MaterialCommunityIcons
         name="wallet-outline"
         size={40}
-        color={`${lightMode ? "dark" : "#FFFFFF50"}`}
+        color="#FFFFFF50"
       />
       <Text
-        className={`mt-2 font-p_regular_400 ${
-          lightMode ? "text-light-text" : "text-white/50"
-        }`}
+        className="mt-2 font-p_regular_400 text-white/50"
       >
         No tokens found
       </Text>
@@ -313,7 +295,7 @@ export default function HomeScreen() {
     <View className="items-center justify-center py-10 px-4">
       <ActivityIndicator
         size="large"
-        color={`${lightMode ? "dark" : "#5CC6FF"}`}
+        color="#5CC6FF"
       />
       <Text className="text-white/70 mt-2 font-p_regular_400">
         Loading tokens...
@@ -326,12 +308,10 @@ export default function HomeScreen() {
       <MaterialCommunityIcons
         name="alert-circle-outline"
         size={40}
-        color={`${lightMode ? "dark" : "#FF6B6B"}`}
+        color="#FF6B6B"
       />
       <Text
-        className={` mt-2 font-p_regular_400 ${
-          lightMode ? "text-light-text" : "text-white/70"
-        }`}
+        className="mt-2 font-p_regular_400 text-white/70"
       >
         Error loading tokens
       </Text>
@@ -377,7 +357,7 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView
-      className={`flex-1 ${lightMode ? "bg-light-background" : "bg-primary"}`}
+      className="flex-1 bg-primary"
     >
       <View className="flex-1">
         {renderStaticHeader()}

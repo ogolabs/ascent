@@ -7,14 +7,12 @@ import "react-native-reanimated";
 import "../global.css";
 import AnimatedSplash from "@/components/AnimatedSplash";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ThemeProvider, useTheme } from "@/contexts/ThemeContext";
 import { StatusBar } from "react-native";
 
 // Create a client
 const queryClient = new QueryClient()
 
 export default function RootLayout() {
-  const { lightMode } = useTheme();
 
   const [showSplash, setShowSplash] = useState(true);
   const [loaded] = useFonts({
@@ -45,7 +43,6 @@ export default function RootLayout() {
   }
 
   return (
-    <ThemeProvider>
     <QueryClientProvider client={queryClient}>
       <PrivyProvider
         appId={process.env.EXPO_PUBLIC_PRIVY_APP_ID as string}
@@ -61,11 +58,11 @@ export default function RootLayout() {
       >
         <Slot />
         <StatusBar
-        barStyle={lightMode ? "dark-content" : "light-content"}
-        className={`${lightMode ? "bg-white" : "bg-primary"}`}
+        barStyle="light-content"
+        className="bg-primary"
       />
       </PrivyProvider>
     </QueryClientProvider>
-    </ThemeProvider>
+
   );
 }

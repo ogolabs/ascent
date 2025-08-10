@@ -1,17 +1,17 @@
-import { useTheme } from "@/contexts/ThemeContext";
+
 import { Token, TokenListProps } from "@/types/interfaces";
 import React from "react";
 import { View, Text, Image, TouchableOpacity } from "react-native";
 
 const TokenList: React.FC<TokenListProps> = ({ tokens, onTokenPress }) => {
-  const { lightMode } = useTheme();
+  
 
   return (
    <View className="gap-4">
       {tokens.map((token, index) => (
         <TouchableOpacity
           key={index}
-          className={`flex-row justify-between items-center p-4 ${lightMode ? 'bg-dark-card' : 'bg-secondary-200'} rounded-xl`}
+          className={`flex-row justify-between items-center p-4 ${darkMode ? 'bg-dark-card' : 'bg-secondary-200'} rounded-xl`}
           onPress={() => onTokenPress(token)}
           activeOpacity={0.7}
         >

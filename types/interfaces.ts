@@ -13,6 +13,7 @@ export interface UseTokenBalancesOptions {
   enabled?: boolean;
   staleTime?: number;
   refetchInterval?: number;
+  
 }
 
 export interface TokenListProps {
@@ -98,7 +99,6 @@ export interface SuccessScreenProps {
   onBack: () => void;
   onClose: () => void;
   onViewExplorer: () => void;
-  lightMode: boolean;
 }
 
 export interface TokenSelectorProps {
@@ -106,7 +106,6 @@ export interface TokenSelectorProps {
   onClose: () => void;
   tokens: Token[];
   onSelectToken: (token: Token) => void;
-  lightMode: boolean;
 }
 
 export interface TransactionPreviewProps {
@@ -119,7 +118,6 @@ export interface TransactionPreviewProps {
   onConfirm: () => void;
   isSending: boolean;
   error: string | null;
-  lightMode: boolean;
 }
 
 export interface TransferResult {
@@ -134,4 +132,18 @@ export interface FeeBreakdown {
   serviceFee: string;
   totalFee: string;
   platformAddress: string;
+}
+
+export interface SendTokenFormProps {
+  selectedToken: Token | null;
+  recipientAddress: string;
+  setRecipientAddress: (address: string) => void;
+  amount: string;
+  setAmount: (amount: string) => void;
+  gasEstimate: string;
+  onTokenSelectorPress: () => void;
+  onPreview: () => void;
+  onClose: () => void;
+  error: string | null;
+  isLoading: boolean;
 }
