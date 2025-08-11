@@ -122,6 +122,8 @@ const SendTokensModal: React.FC<SendTokensModalProps> = ({
     // Stay in preview mode if transaction failed
     if (!result.success) {
       setShowPreview(true);
+    } else {
+      setShowPreview(false);
     }
     // If successful, the txHash state will be set and UI will show success screen
   };

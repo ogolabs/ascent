@@ -3,7 +3,6 @@ import {
   Text,
   View,
   TouchableOpacity,
-  ScrollView,
   ActivityIndicator,
   Alert,
   Modal,
