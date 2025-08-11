@@ -19,11 +19,11 @@ const TokenSelector: React.FC<TokenSelectorProps> = ({
   return (
     <Modal
       animationType="slide"
-      transparent={false}
+      transparent={true}
       visible={visible}
       onRequestClose={onClose}
     >
-      <View className="flex-1 bg-gray-900">
+      <View style={{backgroundColor: "#050C1B", flex: 1, marginTop: 100, borderTopRightRadius: 30, borderTopLeftRadius: 30}}>
         <View className="flex-row justify-between items-center p-4 border-b border-gray-700">
           <TouchableOpacity onPress={onClose}>
             <Ionicons
@@ -32,8 +32,8 @@ const TokenSelector: React.FC<TokenSelectorProps> = ({
               color="white"
             />
           </TouchableOpacity>
-          <Text className="text-white text-lg font-semibold">
-            Select Token
+          <Text className="text-white text-lg font-p_regular_400">
+            Select a Token
           </Text>
           <View className="w-6" />
         </View>
@@ -43,7 +43,7 @@ const TokenSelector: React.FC<TokenSelectorProps> = ({
           keyExtractor={(item) => item.symbol}
           renderItem={({ item }) => (
             <TouchableOpacity
-              className="flex-row items-center justify-between p-4 border-b border-gray-700"
+              className="flex-row items-center justify-between p-4 border-b border-grey-100"
               onPress={() => {
                 onSelectToken(item);
                 onClose();
@@ -55,16 +55,17 @@ const TokenSelector: React.FC<TokenSelectorProps> = ({
                   <Text className="text-white font-medium text-base">
                     {item.symbol}
                   </Text>
-                  <Text className="text-gray-400 text-sm">
+                  <Text className="text-grey-100 text-sm">
                     {item.name}
                   </Text>
                 </View>
               </View>
               <View className="items-end">
-                <Text className="text-white text-base">
+                <Text className="text-white font-p_medium_500 text-base">
                   {parseFloat(item.balance || "0").toFixed(2)}
                 </Text>
-                <Text className="text-gray-400 text-sm">
+                <Text className="text-grey-100 font-p_regular_400 text-sm"
+                >
                   {item.value}
                 </Text>
               </View>

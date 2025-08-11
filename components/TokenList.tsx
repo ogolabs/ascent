@@ -11,7 +11,7 @@ const TokenList: React.FC<TokenListProps> = ({ tokens, onTokenPress }) => {
       {tokens.map((token, index) => (
         <TouchableOpacity
           key={index}
-          className={`flex-row justify-between items-center p-4 ${darkMode ? 'bg-dark-card' : 'bg-secondary-200'} rounded-xl`}
+          className="flex-row justify-between items-center p-4 bg-secondary-200 rounded-xl" 
           onPress={() => onTokenPress(token)}
           activeOpacity={0.7}
         >

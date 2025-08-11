@@ -3,18 +3,24 @@ import {
   Text,
   View,
   TouchableOpacity,
-  Image,
   ScrollView,
   ActivityIndicator,
   Alert,
+  Modal,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { TransactionPreviewProps } from "@/types/interfaces";
 import { formatAddress } from "@/utils/walletUtils";
 import GradientButton from "@/components/GradientButton";
 import { useTokenTransfer } from "@/hooks/useTokenTransfer";
+import { useTokenBalances } from "@/hooks/useTokenBalances";
 
-const TransactionPreview: React.FC<TransactionPreviewProps> = ({
+const TransactionPreview: React.FC<
+  TransactionPreviewProps & {
+    walletAddress?: `0x${string}`;
+  }
+> = ({
+  visible,
   selectedToken,
   recipientAddress,
   amount,
@@ -24,307 +30,269 @@ const TransactionPreview: React.FC<TransactionPreviewProps> = ({
   onConfirm,
   isSending,
   error,
+  walletAddress,
 }) => {
   const { getFeeBreakdown } = useTokenTransfer();
-  
-  // Get fee breakdown
+
+  // Get token balances data which includes real-time prices
+  const { data: tokenBalanceData } = useTokenBalances(walletAddress, {
+    enabled: visible, // Only fetch when modal is visible
+    staleTime: 60000, // Cache for 1 minute
+  });
+
+  // Get ETN price from token balance data
+  const etnToken = tokenBalanceData?.tokens.find(
+    (token) => token.symbol === "ETN"
+  );
+  const etnPrice =
+    etnToken?.usdAmount && etnToken?.balance
+      ? etnToken.usdAmount / parseFloat(etnToken.balance)
+      : 0.00287; // Fallback to approximate price
+
+  // Helper function to calculate USD value
+  const calculateUSDValue = (etnAmount: string): string => {
+    const usdValue = parseFloat(etnAmount) * etnPrice;
+    return usdValue < 0.01 ? "<$0.01" : `${usdValue.toFixed(3)}`;
+  };
+
+  // Get fee breakdown (make sure this includes processing fee gas in networkFee)
   const feeBreakdown = getFeeBreakdown(selectedToken, amount, gasEstimate);
+
+  // Calculate USD values
+  const tokenAmount = parseFloat(amount);
+  const tokenPricePerUnit = selectedToken?.usdAmount
+    ? selectedToken.usdAmount / parseFloat(selectedToken.balance || "1")
+    : 0;
+  const tokenUsdValue =
+    tokenAmount && tokenPricePerUnit
+      ? (tokenAmount * tokenPricePerUnit).toFixed(2)
+      : null;
+
+  // Calculate total amount including fees
+  const totalAmountWithFees =
+    selectedToken.symbol === "ETN"
+      ? parseFloat(amount) + parseFloat(feeBreakdown.totalFee)
+      : parseFloat(amount);
 
   const handleConfirmPress = () => {
     Alert.alert(
-      'Confirm Transaction',
-      `You will be charged a total of ${feeBreakdown.totalFee} ETN in fees:\n• Service fee: ${feeBreakdown.serviceFee} ETN\n• Network fee: ~${feeBreakdown.networkFee} ETN\n\nThe service fee supports platform operations and goes to: ${formatAddress(feeBreakdown.platformAddress)}`,
+      "Confirm Transaction",
+      `You are about to send:\n\n${amount} ${selectedToken.symbol}${tokenUsdValue ? ` (≈ $${tokenUsdValue})` : ""}\n\nTotal Fees: ${parseFloat(feeBreakdown.totalFee).toFixed(4)} ETN (${calculateUSDValue(feeBreakdown.totalFee)})\n• Network Fee (includes gas): ${parseFloat(feeBreakdown.networkFee).toFixed(4)} ETN (${calculateUSDValue(feeBreakdown.networkFee)})\n• Processing Fee: ${parseFloat(feeBreakdown.serviceFee).toFixed(4)} ETN (${calculateUSDValue(feeBreakdown.serviceFee)})\n\nTotal Deducted: ${totalAmountWithFees.toFixed(6)} ${selectedToken.symbol}${selectedToken.symbol !== "ETN" ? ` + ${parseFloat(feeBreakdown.totalFee).toFixed(4)} ETN` : ""}\n`,
       [
         {
-          text: 'Cancel',
-          style: 'cancel',
+          text: "Cancel",
+          style: "cancel",
         },
         {
-          text: 'Confirm',
+          text: "Confirm",
           onPress: onConfirm,
-          style: 'default',
+          style: "default",
         },
       ]
     );
   };
 
+  const showNetworkFeeInfo = () => {
+    Alert.alert(
+      "Network Fee Information",
+      `The network fee includes both:\n\n• Standard transaction gas: ~${(parseFloat(feeBreakdown.networkFee) - 0.0003).toFixed(4)} ETN\n• Processing fee gas: 0.0003 ETN\n\nTotal Network Fee: ${parseFloat(feeBreakdown.networkFee).toFixed(4)} ETN (${calculateUSDValue(feeBreakdown.networkFee)})`
+    );
+  };
+
   return (
-    <View 
-      className="flex-1 rounded-t-3xl px-6 pt-6" 
-      style={{ 
-        backgroundColor: '#0F214D',
-        marginTop: 150
-      }}
+    <Modal
+      animationType="slide"
+      transparent={true}
+      visible={visible}
+      onRequestClose={onBack}
     >
-      {/* Header */}
-      <View className="flex-row justify-between items-center mb-6">
-        <TouchableOpacity onPress={onBack}>
-          <Ionicons
-            name="arrow-back"
-            size={24}
-            color="white"
-          />
-        </TouchableOpacity>
-        <Text
-          className="text-white text-lg font-semibold"
-        >
+      <View
+        className="flex-1 px-6 pt-6"
+        style={{
+          backgroundColor: "#0F214D",
+        }}
+      >
+        {/* Header */}
+        <Text className="text-white text-lg text-center font-p-font-i_regular_400_500 mb-10">
           Confirm Transaction
         </Text>
-        <View className="w-6" />
-      </View>
 
-      {/* Content */}
-      <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
-        {/* Transaction Summary Card */}
-        <View
-          className="rounded-2xl p-6 mb-6 bg-gray-800 border border-gray-700"
-        >
-          <View className="flex-row justify-between items-center mb-6">
-            <Text
-              className="text-gray-400 font-medium"
-            >
-              You're sending
+        {/* Content */}
+          {/* Transaction Summary Card */}
+          <View className="flex items-center justify-center mb-10">
+            <Text className="text-white text-3xl font-p_semibold_600">
+              {amount} {selectedToken.symbol}
             </Text>
-            <View className="flex-row items-center">
-              <View className="w-6 h-6 mr-3 rounded-full overflow-hidden bg-white items-center justify-center">
-                <Image
-                  source={selectedToken.icon}
-                  style={{ width: 20, height: 20 }}
-                  resizeMode="contain"
-                />
-              </View>
-              <Text
-                className="text-white text-xl font-bold"
-              >
-                {amount} {selectedToken.symbol}
-              </Text>
-            </View>
+            {tokenUsdValue && (
+              <Text className="text-white text-sm">≈ ${tokenUsdValue}</Text>
+            )}
           </View>
 
-          <View
-            className="h-px w-full bg-gray-700 mb-6"
-          />
-
-          <View className="space-y-4">
+          {/* Transaction Breakdown Card */}
+          <View className="rounded-2xl p-6 mb-6 bg-[#EFEDCE1A]">
             {/* Recipient */}
-            <View className="flex-row justify-between items-center">
-              <Text
-                className="text-gray-400 font-medium"
-              >
-                To
-              </Text>
+            <View className="flex-row justify-between items-center mb-2">
+              <Text className="text-white text-sm font-i_regular_400">Payment To</Text>
               <View className="items-end">
-                <Text
-                  className="text-white font-medium"
-                >
+                <Text className="text-white text-base font-p_regular_400">
                   {formatAddress(recipientAddress)}
                 </Text>
-                <Text
-                  className="text-gray-500 text-xs mt-1"
-                >
+                <Text className="text-grey-100 text-xs mt-1">
                   ETN-SC Network
                 </Text>
               </View>
             </View>
-          </View>
-        </View>
 
-        {/* Fee Breakdown Card */}
-        <View
-          className="rounded-2xl p-6 mb-6 bg-gray-800 border border-gray-700"
-        >
-          <Text
-            className="text-white text-lg font-semibold mb-4"
-          >
-            Fee Breakdown
-          </Text>
-
-          {/* Network Fee */}
-          <View className="flex-row justify-between items-center mb-3">
-            <Text
-              className="text-gray-400 font-medium"
-            >
-              Network Fee
-            </Text>
-            {isEstimating ? (
-              <ActivityIndicator
-                size="small"
-                color="white"
-              />
-            ) : (
-              <Text
-                className="text-white font-medium"
-              >
-                ≈ {feeBreakdown.networkFee} ETN
+            {/* Exchange Rate */}
+            <View className="flex-row justify-between items-center mb-3">
+              <Text className="text-white text-sm font-i_regular_400">Exchange Rate</Text>
+              <Text className="text-white text-base font-p_regular_400">
+                1 {selectedToken.symbol} = ${tokenPricePerUnit.toFixed(6)}
               </Text>
-            )}
-          </View>
+            </View>
 
-          {/* Service Fee */}
-          <View className="flex-row justify-between items-center mb-3">
-            <View className="flex-row items-center">
-              <Text
-                className="text-gray-400 font-medium mr-1"
+            {/* Network Fee (includes processing fee gas) */}
+            <View className="flex-row justify-between items-center mb-3">
+              <TouchableOpacity
+                className="flex-row items-center"
+                onPress={showNetworkFeeInfo}
               >
-                Service Fee
-              </Text>
-              <TouchableOpacity 
-                onPress={() => Alert.alert(
-                  'Service Fee', 
-                  `This fee supports platform operations and maintenance. All service fees are paid in ETN to: ${feeBreakdown.platformAddress}\n\nFee Structure:\n• Native ETN: 0.001 ETN flat fee\n• ERC20 Tokens: 0.002 ETN + 0.05% (max 0.02 ETN)`
-                )}
-              >
+                <Text className="text-white text-sm font-i_regular_400 mr-1">
+                  Network Fee
+                </Text>
                 <Ionicons
                   name="information-circle-outline"
                   size={16}
                   color="#aaa"
+                  className="ml-2"
                 />
               </TouchableOpacity>
+              {isEstimating ? (
+                <ActivityIndicator size="small" color="white" />
+              ) : (
+                <View className="items-end">
+                  <Text className="text-white text-base font-p_regular_400">
+                    ≈ {parseFloat(feeBreakdown.networkFee).toFixed(4)} ETN
+                  </Text>
+                  <Text className="text-white text-xs">
+                    ({calculateUSDValue(feeBreakdown.networkFee)})
+                  </Text>
+                </View>
+              )}
             </View>
-            <Text
-              className="text-white font-medium"
-            >
-              {feeBreakdown.serviceFee} ETN
-            </Text>
+
+            {/* Processing Fee */}
+            <View className="flex-row justify-between items-center mb-4">
+              <View className="flex-row items-center">
+                <Text className="text-white text-sm font-i_regular_400 mr-1">
+                  Processing Fee
+                </Text>
+                <TouchableOpacity
+                  onPress={() =>
+                    Alert.alert(
+                      "Processing Fee",
+                      `This fee supports platform operations and maintenance.\n\nFee Structure:\n• Native ETN: 0.001 ETN flat fee\n• Stablecoins: 0.002 ETN + 0.05% (max 0.02 ETN)`
+                    )
+                  }
+                  className="ml-2"
+                >
+                  <Ionicons
+                    name="information-circle-outline"
+                    size={16}
+                    color="#aaa"
+                  />
+                </TouchableOpacity>
+              </View>
+              <View className="items-end">
+                <Text className="text-white text-base font-p_regular_400">
+                  {parseFloat(feeBreakdown.serviceFee).toFixed(4)} ETN
+                </Text>
+                <Text className="text-white text-xs">
+                  ({calculateUSDValue(feeBreakdown.serviceFee)})
+                </Text>
+              </View>
+            </View>
+
+            {/* Total Amount  */}
+            <View className="flex-row justify-between items-center">
+              <View className="flex-row items-center">
+                <Text className="text-white font-p_semibold_600 text-base mr-1">
+                  Total Amount
+                </Text>
+                <TouchableOpacity
+                  onPress={() =>
+                    Alert.alert(
+                      "Total Amount Breakdown",
+                      `This includes:\n\n• Amount to send: ${amount} ${selectedToken.symbol}\n• Network Fee: ${parseFloat(feeBreakdown.networkFee).toFixed(4)} ETN\n• Processing Fee: ${parseFloat(feeBreakdown.serviceFee).toFixed(4)} ETN\n\nTotal: ${totalAmountWithFees.toFixed(6)} ${selectedToken.symbol}${selectedToken.symbol !== "ETN" ? ` + ${parseFloat(feeBreakdown.totalFee).toFixed(4)} ETN` : ""}`
+                    )
+                  }
+                  className="ml-2"
+                >
+                  <Ionicons
+                    name="information-circle-outline"
+                    size={16}
+                    color="#aaa"
+                  />
+                </TouchableOpacity>
+              </View>
+              {isEstimating ? (
+                <ActivityIndicator size="small" color="white" />
+              ) : (
+                <View className="items-end">
+                  <Text className="text-white text-sm font-p_bold_700">
+                    {selectedToken.symbol === "ETN"
+                      ? `${totalAmountWithFees.toFixed(6)} ${selectedToken.symbol}`
+                      : `${amount} ${selectedToken.symbol} + ${parseFloat(feeBreakdown.totalFee).toFixed(4)} ETN`}
+                  </Text>
+                  <Text className="text-white text-xs">
+                    {selectedToken.symbol === "ETN"
+                      ? `(${calculateUSDValue(totalAmountWithFees.toString())})`
+                      : tokenUsdValue &&
+                        `($${tokenUsdValue} + ${calculateUSDValue(feeBreakdown.totalFee)})`}
+                  </Text>
+                </View>
+              )}
+            </View>
           </View>
 
-          {/* Service Fee Gas */}
-          <View className="flex-row justify-between items-center mb-4">
-            <Text
-              className="text-gray-400 font-medium text-sm"
-            >
-              Service Fee Gas
-            </Text>
-            <Text
-              className="text-gray-300 font-medium text-sm"
-            >
-              ≈ 0.0003 ETN
-            </Text>
-          </View>
-
-          {/* Separator */}
-          <View
-            className="h-px w-full bg-gray-700 mb-4"
-          />
-
-          {/* Total Fees */}
-          <View className="flex-row justify-between items-center">
-            <Text
-              className="text-white font-semibold text-base"
-            >
-              Total Fees
-            </Text>
-            {isEstimating ? (
-              <ActivityIndicator
-                size="small"
-                color="white"
+          {error && (
+            <View className="rounded-xl p-4 mb-6 bg-red-900/20 border border-red-700/30 flex-row items-start">
+              <Ionicons
+                name="warning"
+                size={20}
+                color="#FCA5A5"
+                style={{ marginRight: 12, marginTop: 2 }}
               />
-            ) : (
-              <Text
-                className="text-white font-bold text-base"
-              >
-                {feeBreakdown.totalFee} ETN
-              </Text>
-            )}
-          </View>
-        </View>
-
-        {/* Platform Info Box */}
-        <View
-          className="rounded-xl p-4 mb-6 bg-blue-900/20 border border-blue-800/30 flex-row items-start"
-        >
-          <Ionicons
-            name="shield-checkmark"
-            size={20}
-            color="#93C5FD"
-            style={{ marginRight: 12, marginTop: 2 }}
-          />
-          <View className="flex-1">
-            <Text
-              className="text-blue-200 text-sm font-medium mb-1"
-            >
-              Secure Platform Transfer
-            </Text>
-            <Text
-              className="text-blue-300 text-xs"
-            >
-              Service fee goes to: {formatAddress(feeBreakdown.platformAddress)}
-            </Text>
-          </View>
-        </View>
-
-        {/* Total Amount Summary */}
-        <View
-          className="rounded-xl p-4 mb-6 bg-yellow-900/20 border border-yellow-700/30"
-        >
-          <View className="flex-row justify-between items-center">
-            <Text
-              className="text-yellow-200 font-semibold"
-            >
-              Total Deducted from Wallet
-            </Text>
-            <Text
-              className="text-yellow-100 font-bold text-lg"
-            >
-              {selectedToken.symbol === "ETN" 
-                ? `${(parseFloat(amount) + parseFloat(feeBreakdown.totalFee)).toFixed(6)} ETN`
-                : `${amount} ${selectedToken.symbol} + ${feeBreakdown.totalFee} ETN`
-              }
-            </Text>
-          </View>
-        </View>
-
-        {error && (
-          <View
-            className="rounded-xl p-4 mb-6 bg-red-900/20 border border-red-700/30 flex-row items-start"
-          >
-            <Ionicons
-              name="warning"
-              size={20}
-              color="#FCA5A5"
-              style={{ marginRight: 12, marginTop: 2 }}
-            />
-            <Text
-              className="text-red-200 text-sm flex-1"
-            >
-              {error}
-            </Text>
-          </View>
-        )}
-
-        {/* Spacer */}
-        <View className="flex-1" />
-
-        {/* Action Buttons */}
-        <GradientButton
-          colors={["#EFEDCE", "#5CC6FF"]}
-          style={[
-            {
-              display: "flex",
-              flex: 1,
-              opacity: (isSending || isEstimating) ? 0.5 : 1,
-            },
-          ]}
-          onPress={handleConfirmPress}
-          disabled={isSending || isEstimating}
-        >
-          {isSending ? (
-            <ActivityIndicator color="#1e40af" />
-          ) : (
-            <Text className="text-blue-900 font-bold">
-              Confirm & Send
-            </Text>
+              <Text className="text-red-200 text-sm flex-1">{error}</Text>
+            </View>
           )}
-        </GradientButton>
 
-        <Text
-          className="text-gray-400 text-center text-xs mt-4 mb-4"
-        >
-          Your Private Keys Are Safe. Transactions Happen On-Chain Using
-          Electroneum.
-        </Text>
-      </ScrollView>
-    </View>
+         {/* Action Buttons */}
+        <View className="mb-6">
+        <GradientButton
+            colors={["#EFEDCE", "#5CC6FF"]}
+            style={[
+              {
+                opacity: isSending || isEstimating ? 0.5 : 1,
+              },
+            ]}
+            onPress={handleConfirmPress}
+            disabled={isSending || isEstimating}
+          >
+            {isSending ? (
+              <ActivityIndicator color="#1e40af" />
+            ) : (
+              <Text className="text-blue-200 font-bold">Confirm & Send Now</Text>
+            )}
+          </GradientButton>
+        </View>
+
+          {/* back button */}
+          <TouchableOpacity onPress={onBack}>
+            <Text className="text-center underline text-white">Go back</Text>
+          </TouchableOpacity>
+      </View>
+    </Modal>
   );
 };
 

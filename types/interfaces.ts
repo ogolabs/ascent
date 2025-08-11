@@ -13,7 +13,6 @@ export interface UseTokenBalancesOptions {
   enabled?: boolean;
   staleTime?: number;
   refetchInterval?: number;
-  
 }
 
 export interface TokenListProps {
@@ -109,6 +108,7 @@ export interface TokenSelectorProps {
 }
 
 export interface TransactionPreviewProps {
+  visible: boolean;
   selectedToken: Token;
   recipientAddress: string;
   amount: string;
@@ -118,6 +118,7 @@ export interface TransactionPreviewProps {
   onConfirm: () => void;
   isSending: boolean;
   error: string | null;
+  walletAddress?: `0x${string}`; 
 }
 
 export interface TransferResult {

@@ -6,9 +6,9 @@ export default function Swap() {
   
 
   return (
-    <SafeAreaView className={`flex-1 pt-6 px-4 ${darkMode ? 'bg-light-background' : 'bg-light-text'}`}>
+    <SafeAreaView className="flex-1 bg-primary">
 
-      <Text className={`${darkMode ? "text-light-text": "text-white"}`}>Swap</Text>
+      <Text className="text-white">Swap</Text>
 
     </SafeAreaView>
   )

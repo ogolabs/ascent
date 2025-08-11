@@ -6,7 +6,7 @@ export default function TokenTransactions() {
   
 
   return (
-    <SafeAreaView className={`flex-1 pt-6 px-4 ${darkMode ? 'bg-light-background' : 'bg-light-text'}`}>
+    <SafeAreaView className="flex-1 bg-primary">
 
       <Text>TokenTransactions</Text>
     </SafeAreaView>

@@ -156,64 +156,65 @@ const SendTokensModal: React.FC<SendTokensModalProps> = ({
 
   return (
     <Modal
-      visible={visible}
-      transparent={true}
-      animationType="slide"
-      onRequestClose={handleClose}
+    visible={visible}
+    transparent={true}
+    animationType="slide"
+    onRequestClose={handleClose}
+  >
+    {/* Blur Background */}
+    <BlurView 
+      intensity={100} 
+      tint="dark"
+      style={{ flex: 1, justifyContent: 'flex-end' }}
     >
-      {/* Blur Background */}
-      <BlurView 
-        intensity={100} 
-        tint="dark"
-        style={{ flex: 1, justifyContent: 'flex-end' }}
-      >
-          {txHash ? (
-            <SuccessScreen
-              amount={amount}
-              selectedToken={selectedToken!}
-              recipientAddress={recipientAddress}
-              txHash={txHash}
-              onBack={handleGoBack}
-              onClose={handleClose}
-              onViewExplorer={handleViewOnExplorer}
-            />
-          ) : showPreview ? (
-            <TransactionPreview
-              selectedToken={selectedToken!}
-              recipientAddress={recipientAddress}
-              amount={amount}
-              gasEstimate={gasEstimate}
-              isEstimating={isEstimating}
-              onBack={() => setShowPreview(false)}
-              onConfirm={handleConfirmTransaction}
-              isSending={isSending}
-              error={error}
-            />
-          ) : (
-            <SendTokenForm
-              selectedToken={selectedToken}
-              recipientAddress={recipientAddress}
-              setRecipientAddress={setRecipientAddress}
-              amount={amount}
-              setAmount={setAmount}
-              gasEstimate={gasEstimate}
-              onTokenSelectorPress={() => setShowTokenSelector(true)}
-              onPreview={handlePreviewTransaction}
-              onClose={handleClose}
-              error={error}
-              isLoading={isLoading}
-            />
-          )}
-
-          <TokenSelector
-            visible={showTokenSelector}
-            onClose={() => setShowTokenSelector(false)}
-            tokens={tokenData?.tokens || []}
-            onSelectToken={setSelectedToken}
+        {txHash ? (
+          <SuccessScreen
+            amount={amount}
+            selectedToken={selectedToken!}
+            recipientAddress={recipientAddress}
+            txHash={txHash}
+            onBack={handleGoBack}
+            onClose={handleClose}
+            onViewExplorer={handleViewOnExplorer}
           />
-        </BlurView>
-    </Modal>
-  );
+        ) : (
+          <SendTokenForm
+            selectedToken={selectedToken}
+            recipientAddress={recipientAddress}
+            setRecipientAddress={setRecipientAddress}
+            amount={amount}
+            setAmount={setAmount}
+            gasEstimate={gasEstimate}
+            onTokenSelectorPress={() => setShowTokenSelector(true)}
+            onPreview={handlePreviewTransaction}
+            onClose={handleClose}
+            error={error}
+            isLoading={isLoading}
+          />
+        )}
+
+        <TokenSelector
+          visible={showTokenSelector}
+          onClose={() => setShowTokenSelector(false)}
+          tokens={tokenData?.tokens || []}
+          onSelectToken={setSelectedToken}
+        />
+
+        <TransactionPreview
+          visible={showPreview}
+          selectedToken={selectedToken!}
+          recipientAddress={recipientAddress}
+          amount={amount}
+          gasEstimate={gasEstimate}
+          isEstimating={isEstimating}
+          onBack={() => setShowPreview(false)}
+          onConfirm={handleConfirmTransaction}
+          isSending={isSending}
+          error={error}
+        />
+      </BlurView>
+  </Modal>
+);
 };
 
 export default SendTokensModal;

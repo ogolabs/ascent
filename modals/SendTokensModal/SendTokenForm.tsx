@@ -49,10 +49,12 @@ const SendTokenForm: React.FC<SendTokenFormProps> = ({
 
   return (
     <View 
-      className="flex-1 rounded-t-3xl px-6 pt-6"
+      className="flex-1 px-6 pt-6"
       style={{ 
         backgroundColor: '#050C1B',
-        marginTop: 100
+        marginTop: 100,
+        borderTopLeftRadius: 50,
+        borderTopRightRadius: 50,
       }}
     >
       {/* Header */}
@@ -66,12 +68,12 @@ const SendTokenForm: React.FC<SendTokenFormProps> = ({
       <View className="flex-1">
         {/* Token Selection */}
         <Text
-          className="text-white mb-3 font-medium text-base"
+          className="text-white mb-2 font-i_regular_400 text-base"
         >
           Select Token
         </Text>
         <TouchableOpacity
-          className="rounded-xl p-4 mb-6 bg-[#EFEDCE1A]"
+          className="rounded-xl p-4 mb-7 bg-[#EFEDCE1A]"
           onPress={onTokenSelectorPress}
         >
           <View className="flex-row items-center justify-between">
@@ -103,7 +105,7 @@ const SendTokenForm: React.FC<SendTokenFormProps> = ({
                 </View>
                 {selectedToken && (
                   <Text
-                    className="text-gray-400 text-sm"
+                    className="text-grey-100 font-p_regular_400 text-sm"
                   >
                     {selectedToken.value}
                   </Text>
@@ -120,20 +122,20 @@ const SendTokenForm: React.FC<SendTokenFormProps> = ({
 
         {/* Recipient Address */}
         <Text
-          className="text-white mb-3 font-medium text-base"
+          className="text-white mb-2 font-i_regular_400 text-base"
         >
           Recipient Address
         </Text>
         <TextInput
           placeholder="0x123... or ENS"
           placeholderTextColor="#A5A5A5"
-          className="rounded-xl p-4 mb-1 text-base bg-[#EFEDCE1A] text-white"
+          className="rounded-xl p-4 mb-1 text-xs font-i_regular_400 bg-[#EFEDCE1A] text-white"
           value={recipientAddress}
           onChangeText={setRecipientAddress}
         />
-        <TouchableOpacity className="items-end mb-6">
+        <TouchableOpacity className="items-end mb-7">
           <Text
-            className="text-sm text-waterspout"
+            className="text-xs font-i_regular_400 text-waterspout"
           >
             Scan QR / Choose Email
           </Text>
@@ -141,15 +143,15 @@ const SendTokenForm: React.FC<SendTokenFormProps> = ({
 
         {/* Amount Input */}
         <Text
-          className="text-white mb-3 font-medium text-base"
+          className="text-white mb-2 font-i_regular_400 text-base"
         >
           Amount
         </Text>
-        <View className="relative mb-4">
+        <View className="relative mb-2">
           <TextInput
             placeholder="Enter Amount"
             placeholderTextColor="#A5A5A5"
-            className="rounded-xl p-4 pr-16 text-base bg-[#EFEDCE1A] text-white"
+            className="rounded-xl p-4 pr-16 text-xs font-i_regular_400 bg-[#EFEDCE1A] text-white"
             keyboardType="numeric"
             value={amount}
             onChangeText={setAmount}
@@ -160,14 +162,14 @@ const SendTokenForm: React.FC<SendTokenFormProps> = ({
                 <Ionicons
                   name="chevron-up"
                   size={16}
-                  color="white"
+                  color="grey"
                 />
               </TouchableOpacity>
               <TouchableOpacity onPress={decrementAmount} className="p-1">
                 <Ionicons
                   name="chevron-down"
                   size={16}
-                  color="white"
+                  color="grey"
                 />
               </TouchableOpacity>
             </View>
@@ -177,13 +179,13 @@ const SendTokenForm: React.FC<SendTokenFormProps> = ({
         {selectedToken && (
           <View className="flex-row justify-end mt-2 mb-4">
             <Text
-              className="text-gray-400 text-xs mr-2"
+              className="text-waterspout text-xs mr-2"
             >
               {formatTokenAmount(selectedToken.balance || "0")}{" "}
               {selectedToken.symbol}
             </Text>
             <Text
-              className="text-gray-400 text-xs"
+              className="text-waterspout text-xs"
             >
               ≈ {selectedToken.value}
             </Text>
@@ -195,33 +197,34 @@ const SendTokenForm: React.FC<SendTokenFormProps> = ({
           className="rounded-2xl p-4 mt-4 mb-6 bg-[#EFEDCE1A]"
         >
           <Text
-            className="text-white text-xs font-medium mb-3"
+            className="text-white text-xs font-p_medium_500 mb-2"
           >
             Transaction Summary
           </Text>
           <View className="flex-row justify-between mb-2">
             <Text
-              className="text-gray-400 text-xs"
+              className="text-grey-100 text-xs font-i_regular_400"
             >
               Network Fee
             </Text>
             <Text
-              className="text-white text-xs"
+              className="text-grey-100 text-xs font-i_regular_400"
             >
               ≈ {gasEstimate} ETN
             </Text>
           </View>
           <View className="flex-row justify-between">
             <Text
-              className="text-gray-400 text-xs"
+              className="text-grey-100 text-xs font-i_regular_400"
             >
               Estimated Time
             </Text>
             <Text
-              className="text-white text-xs"
+              className="text-grey-100 text-xs font-i_regular_400"
             >
               ≈ 5s
             </Text>
+            
           </View>
         </View>
 
@@ -236,20 +239,14 @@ const SendTokenForm: React.FC<SendTokenFormProps> = ({
           colors={["#EFEDCE", "#5CC6FF"]}
           onPress={onPreview}
           disabled={!selectedToken || !recipientAddress || !amount}
-          style={[
-            {
-              marginTop: 8,
-              marginBottom: 8,
-            },
-          ]}
         >
-          <Text className="text-blue-900 font-semibold">
+          <Text className="text-blue-200 font-b_semibold_600">
             Preview Transaction
           </Text>
         </GradientButton>
 
         <Text
-          className="text-gray-400 text-center text-xs mb-4"
+          className="text-grey-100 text-center text-xs mb-5 mt-2"
         >
           Your Private Keys Are Safe. Transactions Happen On-Chain Using
           Electroneum.

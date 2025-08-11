@@ -17,7 +17,7 @@ export const SettingsRow: React.FC<SettingsRowProps> = ({
       className="flex-row items-center justify-between py-4"
       disabled={!onPress}
     >
-      <Text className={`text-base font-i_regular_400 ${darkMode ? 'text-light-text' : 'text-white'}`}>
+      <Text className="text-base font-i_regular_400 text-white">
         {title}
       </Text>
         <View className="flex-row items-center">

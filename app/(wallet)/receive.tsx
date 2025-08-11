@@ -116,7 +116,7 @@ export default function Receive() {
   );
 
   return (
-    <SafeAreaView className={`flex-1 pt-6 px-4 ${darkMode ? 'bg-light-background' : 'bg-light-text'}`}>
+    <SafeAreaView className="flex-1 pt-6 px-4 bg-light-text">
       {/* Header */}
       <View className="pt-2 pb-11">
         <TouchableOpacity
@@ -130,7 +130,7 @@ export default function Receive() {
       {/* Main Content */}
       <View className="flex-1 items-center">
         {/* Title */}
-        <Text className={`text-lg font-p_semibold_600 mb-7 ${darkMode ? "text-primary": "text-white"}`}>
+        <Text className="text-lg font-p_semibold_600 mb-7 text-white">
           Receive Token
         </Text>
 
