@@ -3,12 +3,12 @@ import React from 'react'
 import { View, Text, SafeAreaView } from 'react-native'
 
 export default function TokenTransactions() {
-  const { lightMode } = useTheme();
+  
 
   return (
-    <SafeAreaView className={`flex-1 pt-6 px-4 ${lightMode ? 'bg-light-background' : 'bg-light-text'}`}>
+    <SafeAreaView className="flex-1 bg-primary pt-10">
 
-      <Text>TokenTransactions</Text>
+      <Text className='text-white'>TokenTransactions details</Text>
     </SafeAreaView>
   )
 }

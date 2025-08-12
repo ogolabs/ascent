@@ -14,7 +14,6 @@ import BiometricUnlockOverlay from "@/components/BiometricUnlockOverlay";
 import { useAppStateLock } from "@/hooks/useAppStateLock";
 import { InactiveOverlay } from "@/components/InactiveOverlay";
 import { TabConfig } from "@/types/types";
-import { useTheme } from "@/contexts/ThemeContext";
 
 // Constants
 const COLORS = {
@@ -55,7 +54,6 @@ export default function TabLayout() {
   const [isLocked, setIsLocked] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
   const { appStateVisible } = useAppStateLock();
-  const { lightMode } = useTheme();
 
   useEffect(() => {
     const checkLockStatus = async () => {
@@ -106,8 +104,8 @@ export default function TabLayout() {
   return (
     <>
       <StatusBar
-        barStyle={lightMode ? "dark-content" : "light-content"}
-        className={`${lightMode ? "bg-white" : "bg-primary"}`}
+        barStyle={"light-content"}
+        className="bg-primary"
       />
       <AuthBoundary
         loading={<FullScreenLoader />}
@@ -117,12 +115,10 @@ export default function TabLayout() {
         <Tabs
           screenOptions={{
             headerShown: false,
-            tabBarActiveTintColor: lightMode
-              ? COLORS.background
-              : COLORS.active,
+            tabBarActiveTintColor: COLORS.active,
             tabBarInactiveTintColor: COLORS.inactive,
             tabBarStyle: {
-              backgroundColor: lightMode ? "#FFFFFF" : COLORS.background,
+              backgroundColor: COLORS.background,
               height: TAB_BAR_HEIGHT,
               position: "absolute",
               bottom: 0,

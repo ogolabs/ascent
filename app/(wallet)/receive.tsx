@@ -5,6 +5,7 @@ import {
   SafeAreaView,
   TouchableOpacity,
   Alert,
+  Share,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import SimpleLineIcons from "@expo/vector-icons/SimpleLineIcons";
@@ -17,15 +18,12 @@ import { WalletAccount } from "@/types/types";
 import GradientButton from "@/components/GradientButton";
 import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
-import { useTheme } from "@/contexts/ThemeContext";
 
 export default function Receive() {
   const [copied, setCopied] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const navigation = useNavigation();
   const qrCodeRef = useRef(null);
-
-  const { lightMode } = useTheme();
 
   // Privy hook
   const { user } = usePrivy();
@@ -43,41 +41,37 @@ export default function Receive() {
   };
 
   const handleShareQR = async () => {
-    if (isCapturing) return; // Prevent multiple simultaneous captures
-
+    if (isCapturing) return;
+    
+    setIsCapturing(true);
+    
     try {
-      setIsCapturing(true);
-
-      if (!qrCodeRef.current) {
-        Alert.alert("Error", "QR code not ready. Please try again.");
-        return;
-      }
-
-      // small delay to ensure the view is fully rendered
-      await new Promise((resolve) => setTimeout(resolve, 100));
-
-      // Capture QR code as image with error handling
-      const uri = await captureRef(qrCodeRef.current, {
-        format: "png",
-        quality: 1,
-        result: "tmpfile", // Use tmpfile for better compatibility
+      // Add a small delay to ensure content is fully rendered
+      await new Promise(resolve => setTimeout(resolve, 300));
+      
+      // Capture screenshot
+      const uri = await captureRef(qrCodeRef, {
+        format: 'png',
+        quality: 1.0,
+        result: 'tmpfile',
       });
 
       // Check if sharing is available
-      if (!(await Sharing.isAvailableAsync())) {
-        Alert.alert("Sharing not available on your device");
-        return;
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, {
+          mimeType: 'image/png',
+          dialogTitle: 'ETN Wallet Address QR Code',
+        });
+      } else {
+        // Fallback to native share if expo-sharing is not available
+        await Share.share({
+          url: uri,
+          title: 'ETN Wallet Address QR Code',
+        });
       }
-
-      // Share the QR code image directly (no need to move file)
-      await Sharing.shareAsync(uri, {
-        dialogTitle: "Share Wallet Address",
-        mimeType: "image/png",
-        UTI: "public.png",
-      });
     } catch (error) {
-      console.error("Error sharing QR code:", error);
-      Alert.alert("Error", "Unable to share QR code. Please try again.");
+      console.error('QR code share failed:', error);
+      Alert.alert('Error', 'Failed to share QR code. Please try again.');
     } finally {
       setIsCapturing(false);
     }
@@ -87,7 +81,13 @@ export default function Receive() {
     <View
       className="justify-center items-center"
       ref={qrCodeRef}
-      collapsable={false} // prevents React Native from optimizing away the view
+      style={{
+        backgroundColor: "#0F214D",
+        paddingHorizontal: 16,
+        paddingVertical: 20,
+        minHeight: 500,
+      }}
+      collapsable={false}
     >
       {/* Wallet Info */}
       <View className="items-center mb-7">
@@ -107,16 +107,25 @@ export default function Receive() {
       </View>
 
       {/* Wallet Address */}
-      <View className="w-full bg-[#EFEDCE1A] rounded-xl px-12 py-3 mb-9 shadow-2xl shadow-grey/30">
+      <View className="w-full bg-[#EFEDCE1A] rounded-xl px-12 py-3 mb-6 shadow-2xl shadow-grey/30">
         <Text className="text-grey-100 text-xs text-center font-i_light_300">
           {walletAddress}
+        </Text>
+      </View>
+
+      {/* Warning Text */}
+      <View className="px-4">
+        <Text className="text-grey-100 text-xs font-i_regular_400 text-center leading-5">
+          <Text className="text-red-600">Important Notice! </Text>This is a wallet address for a user on Ascent app. This address works only with the Electroneum blockchain.
+          Only send supported tokens such as ETN, eUSDT, and eUSDC to this address. 
+          Sending unsupported assets may result in permanent loss.
         </Text>
       </View>
     </View>
   );
 
   return (
-    <SafeAreaView className={`flex-1 pt-6 px-4 ${lightMode ? 'bg-light-background' : 'bg-light-text'}`}>
+    <SafeAreaView className="flex-1 pt-6 px-4 bg-light-text">
       {/* Header */}
       <View className="pt-2 pb-11">
         <TouchableOpacity
@@ -130,7 +139,7 @@ export default function Receive() {
       {/* Main Content */}
       <View className="flex-1 items-center">
         {/* Title */}
-        <Text className={`text-lg font-p_semibold_600 mb-7 ${lightMode ? "text-primary": "text-white"}`}>
+        <Text className="text-lg font-p_semibold_600 text-white">
           Receive Token
         </Text>
 
@@ -150,7 +159,7 @@ export default function Receive() {
             </Text>
           </GradientButton>
 
-          {/* Share QR Button with Gradient Border */}
+          {/* Share QR Button */}
           <View className="w-full mt-2">
             <LinearGradient
               colors={["#5CC6FF", "#EFEDCE"]}
@@ -175,12 +184,6 @@ export default function Receive() {
             </LinearGradient>
           </View>
         </View>
-        {/* Warning Text */}
-        <Text className="text-grey-100 text-xs font-i_regular_400 text-left mt-3 px-4 leading-5">
-          <Text className="text-red-600">Important Notice! </Text>This address works only with the Electroneum blockchain. Double-check
-          that your exchange or wallet supports Electroneum before sending
-          funds, or you may lose them permanently.
-        </Text>
       </View>
     </SafeAreaView>
   );

@@ -16,10 +16,8 @@ import { truncateWalletAddress } from "@/utils/utils";
 import { usePrivy } from "@privy-io/expo";
 import LogoutModal from "@/modals/LogoutModal";
 import { SettingsRow, ToggleSwitch } from "@/components/SettingsUtils";
-import { useTheme } from "@/contexts/ThemeContext";
 
 const Settings: React.FC = () => {
-  const { lightMode, togglelightMode } = useTheme();
   const [pushNotifications, setPushNotifications] = useState<boolean>(true);
   const [emailNotifications, setEmailNotifications] = useState<boolean>(false);
   const [biometricUnlock, setBiometricUnlock] = useState<boolean>(false);
@@ -115,15 +113,9 @@ const Settings: React.FC = () => {
   };
 
   return (
-    <SafeAreaView
-      className={`flex-1 ${lightMode ? "bg-light-background" : "bg-primary"}`}
-    >
+    <SafeAreaView className="flex-1 bg-primary">
       {/* Header */}
-      <Text
-        className={`text-center text-lg font-p_medium_500 ${
-          lightMode ? "text-light-text" : "text-white"
-        }`}
-      >
+      <Text className="text-center text-lg font-p_medium_500 text-white">
         Settings
       </Text>
       <ScrollView className="my-6" showsVerticalScrollIndicator={false}>
@@ -138,86 +130,17 @@ const Settings: React.FC = () => {
               resizeMode="cover"
             />
           </View>
-          <Text
-            className={`text-lg font-medium ${
-              lightMode ? "text-light-text" : "text-white"
-            }`}
-          >
+          <Text className="text-lg font-medium text-white">
             {googleName || googleEmail || "User"}
           </Text>
-          <Text
-            className={`text-sm mt-1 ${
-              lightMode ? "text-light-text" : "text-grey-100"
-            }`}
-          >
+          <Text className="text-sm mt-1 text-grey-100">
             Wallet: {shortenAddress}
           </Text>
         </View>
 
         <View className="px-4 space-y-6">
-          {/* Preferences Section */}
-          <View
-            className={`rounded-xl p-4 ${
-              lightMode ? "bg-primary/40" : "bg-[#EFEDCE1A]"
-            }`}
-          >
-            <Text className={`text-white text-lg font-medium mb-4`}>
-              Preferences
-            </Text>
-
-            {/* Dark Mode */}
-            <View className="space-y-1">
-              <View className="h-px bg-gray-600 mx-0" />
-
-              <SettingsRow
-                title="Light Mode"
-                rightComponent={
-                  <ToggleSwitch
-                    value={lightMode}
-                    onValueChange={togglelightMode}
-                  />
-                }
-              />
-
-              <View className="h-px bg-gray-600 mx-0" />
-            </View>
-
-            {/* Push Notification */}
-            {/* <View className="space-y-1">
-              <SettingsRow
-                title="Push Notifications"
-                rightComponent={
-                  <ToggleSwitch
-                    value={pushNotifications}
-                    onValueChange={setPushNotifications}
-                  />
-                }
-              />
-
-              <View className="h-px bg-gray-600 mx-0" />
-            </View> */}
-
-            {/* Email Notification */}
-            {/* <View className="space-y-1">
-              <SettingsRow
-                title="Email Notifications"
-                rightComponent={
-                  <ToggleSwitch
-                    value={emailNotifications}
-                    onValueChange={setEmailNotifications}
-                  />
-                }
-              />
-              <View className="h-px bg-gray-600 mx-0" />
-            </View> */}
-          </View>
-
           {/* Security Section */}
-          <View
-            className={`rounded-xl p-4 mt-5 ${
-              lightMode ? "bg-primary/40" : "bg-[#EFEDCE1A]"
-            }`}
-          >
+          <View className="rounded-xl p-4 bg-[#EFEDCE1A]">
             <Text className="text-white text-lg font-medium mb-4">
               Security
             </Text>
