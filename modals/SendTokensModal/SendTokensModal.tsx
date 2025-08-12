@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from "react";
 import {
   Modal,
-  View,
   Linking,
 } from "react-native";
 import { BlurView } from 'expo-blur';
@@ -50,13 +49,10 @@ const SendTokensModal: React.FC<SendTokensModalProps> = ({
   const { 
     isSending, 
     txHash, 
-    serviceFeeHash, 
     error, 
     sendTransaction, 
     resetTransfer,
-    getFeeBreakdown
   } = useTokenTransfer();
-  const { isCorrectChain } = useChainValidation(wallet, visible);
 
   // Validate platform fee address on mount
   useEffect(() => {
@@ -134,13 +130,7 @@ const SendTokensModal: React.FC<SendTokensModalProps> = ({
     }
   };
 
-  const handleViewServiceFeeOnExplorer = () => {
-    if (serviceFeeHash) {
-      Linking.openURL(`${ELECTRONEUM_EXPLORER}${serviceFeeHash}`);
-    }
-  };
-
-  // In SendTokensModal
+  // Updated handleGoBack with conditional routing
   const handleGoBack = () => {
     // Reset all state
     setSelectedToken(null);
@@ -150,7 +140,13 @@ const SendTokensModal: React.FC<SendTokensModalProps> = ({
     setShowPreview(false);
     resetTransfer();
     
-    router.push("/(wallet)/native-token-transactions");
+    // Route based on token type
+    if (selectedToken?.symbol === "ETN") {
+      router.push("/(wallet)/native-token-transactions");
+    } else {
+      // For ERC20 stablecoins and other tokens
+      router.push("/(wallet)/token-transactions");
+    }
     
     // Also close the modal
     onClose();
