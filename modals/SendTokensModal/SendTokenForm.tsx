@@ -135,7 +135,8 @@ const SendTokenForm: React.FC<SendTokenFormProps> = ({
         />
         <TouchableOpacity className="items-end mb-7">
           <Text
-            className="text-xs font-i_regular_400 text-waterspout"
+            className="text-xs font-i_regular_400"
+            style={{color: "#AAF1FF"}}
           >
             Scan QR / Choose Email
           </Text>
@@ -179,13 +180,15 @@ const SendTokenForm: React.FC<SendTokenFormProps> = ({
         {selectedToken && (
           <View className="flex-row justify-end mt-2 mb-4">
             <Text
-              className="text-waterspout text-xs mr-2"
+              className="text-xs mr-2"
+              style={{color: "#AAF1FF"}}
             >
               {formatTokenAmount(selectedToken.balance || "0")}{" "}
               {selectedToken.symbol}
             </Text>
             <Text
-              className="text-waterspout text-xs"
+              className="text-xs"
+              style={{color: "#AAF1FF"}}
             >
               ≈ {selectedToken.value}
             </Text>
