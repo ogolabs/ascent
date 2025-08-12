@@ -6,8 +6,8 @@ export default function NativeTokenTransactions() {
   
 
   return (
-    <SafeAreaView className="flex-1 bg-primary">
-      <Text>NativeTokenTransactions</Text>
+    <SafeAreaView className="flex-1 bg-primary pt-10">
+      <Text className='text-white'>NativeTokenTransactions Details</Text>
     </SafeAreaView>
   )
 }

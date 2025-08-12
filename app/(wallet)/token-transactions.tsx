@@ -6,9 +6,9 @@ export default function TokenTransactions() {
   
 
   return (
-    <SafeAreaView className="flex-1 bg-primary">
+    <SafeAreaView className="flex-1 bg-primary pt-10">
 
-      <Text>TokenTransactions</Text>
+      <Text className='text-white'>TokenTransactions details</Text>
     </SafeAreaView>
   )
 }
