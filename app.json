@@ -57,9 +57,9 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow $(PRODUCT_NAME) to access your camera",
-          "microphonePermission": "Allow $(PRODUCT_NAME) to access your microphone",
-          "recordAudioAndroid": true
+          "cameraPermission": "Allow Ascent to access your camera to scan QR codes for wallet addresses.",
+          "microphonePermission": "Allow Ascent to access your microphone",
+          "recordAudioAndroid": false
         }
       ],
       "expo-web-browser",

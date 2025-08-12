@@ -350,14 +350,14 @@ const SignIn = () => {
           </GradientButton>
 
           {/* Separator */}
-          <View className="flex-row items-center justify-center my-7">
+          {/* <View className="flex-row items-center justify-center my-7">
             <View className="flex-1 h-px bg-grey-100" />
             <Text className="mx-4 text-grey">OR</Text>
             <View className="flex-1 h-px bg-grey-100" />
-          </View>
+          </View> */}
 
           {/* OAuth Options */}
-          <Pressable
+          {/* <Pressable
             onPress={() => loginWithOAuth({ provider: "google" })}
             className="w-full bg-white border border-gray-300 py-3 rounded-lg items-center mb-4 flex-row justify-center"
             disabled={oauthState.status === "loading"}
@@ -372,7 +372,7 @@ const SignIn = () => {
                 </Text>
               </>
             )}
-          </Pressable>
+          </Pressable> */}
 
           {/* <Pressable
             onPress={() => loginWithOAuth({ provider: "apple" })}

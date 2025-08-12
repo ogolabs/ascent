@@ -11,6 +11,7 @@ import {
   FlatList,
   ActivityIndicator,
   ListRenderItem,
+  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -22,6 +23,7 @@ import { router, useNavigation } from "expo-router";
 import { getActionButtons } from "@/constants/actionButtons";
 import SendTokensModal from "@/modals/SendTokensModal/SendTokensModal";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
+import QRCodeScanner from "@/components/QRScanner";
 
 export default function HomeScreen() {
   const navigation = useNavigation();
@@ -29,6 +31,8 @@ export default function HomeScreen() {
 
   const [balanceVisible, setBalanceVisible] = useState<boolean>(true);
   const [showSendTokensModal, setShowSendTokensModal] = useState<boolean>(false);
+  const [showQRScanner, setShowQRScanner] = useState<boolean>(false);
+  const [scannedAddress, setScannedAddress] = useState<string>("");
 
   // Extract user info
   const googleAccount = user?.linked_accounts.find(
@@ -58,9 +62,36 @@ export default function HomeScreen() {
     refetchInterval: 900000, // Refetch every 15 minutes
   });
 
+  // Handle QR scanner
+  const handleQRScan = () => {
+    if (!walletAddress) {
+      Alert.alert(
+        'Wallet Not Connected',
+        'Please connect your wallet first to use QR scanning functionality.',
+        [{ text: 'OK' }]
+      );
+      return;
+    }
+    setShowQRScanner(true);
+  };
+
+  const handleQRScanSuccess = (address: string) => {
+    setScannedAddress(address);
+    setShowQRScanner(false);
+  };
+
+  const handleSendTokensModalClose = () => {
+    setShowSendTokensModal(false);
+    // Clear scanned address when modal closes
+    setScannedAddress("");
+  };
+
   // Get action buttons with handlers
   const actionButtons = getActionButtons({
-    onSendPress: () => setShowSendTokensModal(true),
+    onSendPress: () => {
+      setScannedAddress(""); // Clear any previously scanned address
+      setShowSendTokensModal(true);
+    },
     onBuyPress: () => {
       // Buy functionality here
       console.log("Buy pressed");
@@ -88,6 +119,11 @@ export default function HomeScreen() {
 
   const handleRefresh = () => {
     refetch();
+  };
+
+  const handleNotifications = () => {
+    // Navigate to notifications screen
+    router.push("/home");
   };
 
   // Static header component (only user info)
@@ -124,14 +160,22 @@ export default function HomeScreen() {
         </TouchableOpacity>
 
         <View className="flex-row gap-4 ml-2">
-          <TouchableOpacity className="p-2 -m-2" activeOpacity={0.7}>
+          <TouchableOpacity 
+            className="p-2 -m-2" 
+            activeOpacity={0.7}
+            onPress={handleNotifications}
+          >
             <Ionicons
               name="notifications-outline"
               size={24}
               color="white"
             />
           </TouchableOpacity>
-          <TouchableOpacity className="p-2 -m-2" activeOpacity={0.7}>
+          <TouchableOpacity 
+            className="p-2 -m-2" 
+            activeOpacity={0.7}
+            onPress={handleQRScan}
+          >
             <MaterialCommunityIcons
               name="line-scan"
               size={24}
@@ -191,6 +235,30 @@ export default function HomeScreen() {
           />
         </View>
       </View>
+
+      {/* Quick Scan CTA (if address was scanned) */}
+      {scannedAddress && (
+        <View className="bg-[#5CC6FF]/20 border border-[#5CC6FF]/30 rounded-2xl p-4 mb-6">
+          <View className="flex-row items-center justify-between">
+            <View className="flex-1">
+              <Text className="text-white font-p_semibold_600 text-sm mb-1">
+                📱 Address Scanned
+              </Text>
+              <Text className="text-white/70 font-p_regular_400 text-xs">
+                Ready to send to: {scannedAddress.slice(0, 6)}...{scannedAddress.slice(-4)}
+              </Text>
+            </View>
+            <TouchableOpacity
+              className="bg-[#5CC6FF] px-4 py-2 rounded-lg"
+              onPress={() => setShowSendTokensModal(true)}
+            >
+              <Text className="text-white font-p_semibold_600 text-sm">
+                Send Now
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
 
       {/* Action Buttons */}
       <View className="flex-row justify-between mb-6">
@@ -375,11 +443,19 @@ export default function HomeScreen() {
         />
       </View>
 
+      {/* QR Code Scanner */}
+      <QRCodeScanner
+        visible={showQRScanner}
+        onClose={() => setShowQRScanner(false)}
+        onScanSuccess={handleQRScanSuccess}
+      />
+
       {/* SendTokensModal */}
       <SendTokensModal
         visible={showSendTokensModal}
-        onClose={() => setShowSendTokensModal(false)}
+        onClose={handleSendTokensModalClose}
         navigation={navigation}
+        initialRecipientAddress={scannedAddress}
       />
     </SafeAreaView>
   );

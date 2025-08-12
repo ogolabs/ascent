@@ -13,16 +13,20 @@ import SuccessScreen from "./SuccessScreen";
 import TransactionPreview from "./TransactionPreview";
 import SendTokenForm from "./SendTokenForm";
 import TokenSelector from "./TokenSelector";
-import { useChainValidation } from "@/hooks/useChainValidation";  
 import { useGasEstimation } from "@/hooks/useGasEstimation";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
 import { useTokenTransfer } from "@/hooks/useTokenTransfer";
 import { router } from "expo-router";
 
-const SendTokensModal: React.FC<SendTokensModalProps> = ({
+interface ExtendedSendTokensModalProps extends SendTokensModalProps {
+  initialRecipientAddress?: string;
+}
+
+const SendTokensModal: React.FC<ExtendedSendTokensModalProps> = ({
   visible,
   onClose,
   navigation,
+  initialRecipientAddress = "",
 }) => {
   const { user } = usePrivy();
   const { wallets } = useEmbeddedEthereumWallet();
@@ -46,13 +50,20 @@ const SendTokensModal: React.FC<SendTokensModalProps> = ({
   const { gasEstimate, isEstimating } = useGasEstimation(
     wallet, selectedToken, recipientAddress, amount, walletAddress
   );
-  const { 
-    isSending, 
-    txHash, 
-    error, 
-    sendTransaction, 
+  const {
+    isSending,
+    txHash,
+    error,
+    sendTransaction,
     resetTransfer,
   } = useTokenTransfer();
+
+  // Set initial recipient address when modal opens or prop changes
+  useEffect(() => {
+    if (visible && initialRecipientAddress) {
+      setRecipientAddress(initialRecipientAddress);
+    }
+  }, [visible, initialRecipientAddress]);
 
   // Validate platform fee address on mount
   useEffect(() => {
@@ -98,14 +109,14 @@ const SendTokensModal: React.FC<SendTokensModalProps> = ({
 
   const handleConfirmTransaction = async () => {
     if (!selectedToken) return;
-    
+
     // Get user balance for validation
     const userBalance = tokenData?.tokens.find(t => 
       selectedToken.symbol === "ETN" 
         ? t.symbol === "ETN"
         : t.address === selectedToken.address
     )?.balance;
-    
+
     const result = await sendTransaction(
       wallet,
       selectedToken,
@@ -139,7 +150,7 @@ const SendTokensModal: React.FC<SendTokensModalProps> = ({
     setShowTokenSelector(false);
     setShowPreview(false);
     resetTransfer();
-    
+
     // Route based on token type
     if (selectedToken?.symbol === "ETN") {
       router.push("/(wallet)/native-token-transactions");
@@ -147,24 +158,24 @@ const SendTokensModal: React.FC<SendTokensModalProps> = ({
       // For ERC20 stablecoins and other tokens
       router.push("/(wallet)/token-transactions");
     }
-    
+
     // Also close the modal
     onClose();
   };
 
   return (
     <Modal
-    visible={visible}
-    transparent={true}
-    animationType="slide"
-    onRequestClose={handleClose}
-  >
-    {/* Blur Background */}
-    <BlurView 
-      intensity={100} 
-      tint="dark"
-      style={{ flex: 1, justifyContent: 'flex-end' }}
+      visible={visible}
+      transparent={true}
+      animationType="slide"
+      onRequestClose={handleClose}
     >
+      {/* Blur Background */}
+      <BlurView 
+        intensity={100} 
+        tint="dark"
+        style={{ flex: 1, justifyContent: 'flex-end' }}
+      >
         {txHash ? (
           <SuccessScreen
             amount={amount}
@@ -211,8 +222,8 @@ const SendTokensModal: React.FC<SendTokensModalProps> = ({
           error={error}
         />
       </BlurView>
-  </Modal>
-);
+    </Modal>
+  );
 };
 
 export default SendTokensModal;

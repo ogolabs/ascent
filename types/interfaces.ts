@@ -71,9 +71,9 @@ export interface ToggleSwitchProps {
 export interface SendTokensModalProps {
   visible: boolean;
   onClose: () => void;
-  navigation: any; 
+  navigation: any;
+  initialRecipientAddress?: string;
 }
-
 export interface Token {
   symbol: string;
   name: string;
