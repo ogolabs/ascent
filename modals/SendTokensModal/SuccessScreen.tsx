@@ -192,10 +192,9 @@ const SuccessScreen: React.FC<
 
   return (
     <View
-      className="flex-1 px-6 pt-6"
+      className="flex-1 px-6 pt-6 mb-8"
       style={{
         backgroundColor: "#0F214D",
-        opacity: 1, //Force opacity to override BlurView
       }}
     >
       <TouchableOpacity onPress={onBack} className="mb-8">
@@ -208,16 +207,15 @@ const SuccessScreen: React.FC<
         className="flex-1 items-center"
         style={{
           backgroundColor: "#0F214D",
-          paddingHorizontal: 16,
+          paddingHorizontal: 6,
           paddingVertical: 20,
           minHeight: 600,
         }}
         collapsable={false}
       >
         {/* Success Icon with background */}
-        <View className="bg-green-100 rounded-full p-4 mb-6">
-          <Ionicons name="checkmark-circle" size={114} color="#10B981" />
-        </View>
+        
+        <Ionicons name="checkmark-circle" size={114} color="#10B981" />
 
         {/* Success Title */}
         <Text className="text-white text-2xl font-bold mb-2 text-center">
@@ -362,7 +360,7 @@ const SuccessScreen: React.FC<
             >
               <TouchableOpacity
                 onPress={onViewExplorer}
-                className="w-[40%] bg-transparent flex-row items-center justify-center py-3 rounded-xl"
+                className="bg-transparent flex-row items-center justify-center py-3 rounded-xl"
                 style={{
                   backgroundColor: "#0F214D",
                   opacity: 1,
@@ -386,7 +384,7 @@ const SuccessScreen: React.FC<
             <TouchableOpacity
               onPress={handleShare}
               disabled={isCapturingScreenshot}
-              className="w-[40%] bg-transparent flex-row items-center justify-center py-3 px-6 rounded-xl"
+              className="bg-transparent flex-row items-center justify-center py-3 px-6 rounded-xl"
               style={{
                 backgroundColor: "#0F214D",
                 opacity: isCapturingScreenshot ? 0.7 : 1,
