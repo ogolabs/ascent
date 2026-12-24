@@ -3,15 +3,19 @@
 # dependencies
 node_modules/
 
-# Expo
+# Expo & build outputs
 .expo/
 dist/
+backend/dist/
 web-build/
+coverage/
 expo-env.d.ts
 
 # Native
 /android
 /ios
+mobile/android/
+mobile/ios/
 .kotlin/
 *.orig.*
 *.jks
