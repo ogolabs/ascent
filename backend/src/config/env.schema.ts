@@ -38,6 +38,9 @@ export const envSchema = z.object({
     .regex(/^0x[a-fA-F0-9]{40}$/)
     .optional()
     .or(z.literal("")),
+  GEMINI_API_KEY: z.string().optional(),
+  AI_MODEL: z.string().default("gemini-3.1-flash-lite"),
+  AI_FALLBACK_MODEL: z.string().default("gemini-3.5-flash-lite"),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

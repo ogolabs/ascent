@@ -8,6 +8,7 @@ import { InjectModel } from "@nestjs/mongoose";
 import type { Model } from "mongoose";
 import type { Address, Hex } from "viem";
 import { ElectroneumService } from "../blockchain/electroneum.service";
+import { CacheService } from "../cache/cache.service";
 import {
   ELECTRONEUM_HYPERLANE_CORE,
   HYPERLANE_ICA_ROUTER_V3_ABI,
@@ -26,10 +27,14 @@ import {
 } from "./schemas/cross-chain-intent.schema";
 import { WarpRoute, type WarpRouteDocument } from "./schemas/warp-route.schema";
 
+const HYPERLANE_ROUTES_CACHE_KEY = "ascent:hyperlane:routes:v1";
+const HYPERLANE_ROUTES_CACHE_TTL_SECONDS = 120;
+
 @Injectable()
 export class HyperlaneService {
   constructor(
     private readonly electroneumService: ElectroneumService,
+    private readonly cacheService: CacheService,
     @InjectModel(WarpRoute.name)
     private readonly warpRouteModel: Model<WarpRouteDocument>,
     @InjectModel(CrossChainIntent.name)
@@ -40,6 +45,14 @@ export class HyperlaneService {
     core: typeof ELECTRONEUM_HYPERLANE_CORE;
     routes: WarpRouteDefinition[];
   }> {
+    const cached = await this.cacheService.getJson<{
+      core: typeof ELECTRONEUM_HYPERLANE_CORE;
+      routes: WarpRouteDefinition[];
+    }>(HYPERLANE_ROUTES_CACHE_KEY);
+    if (cached) {
+      return cached;
+    }
+
     const dbRoutes = await this.warpRouteModel
       .find({ enabled: true })
       .lean<WarpRoute[]>()
@@ -69,10 +82,16 @@ export class HyperlaneService {
       });
     }
 
-    return {
+    const result = {
       core: ELECTRONEUM_HYPERLANE_CORE,
       routes: Array.from(merged.values()),
     };
+    await this.cacheService.setJson(
+      HYPERLANE_ROUTES_CACHE_KEY,
+      result,
+      HYPERLANE_ROUTES_CACHE_TTL_SECONDS
+    );
+    return result;
   }
 
   private async resolveRoute(symbol: string, remoteChain: string) {

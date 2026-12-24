@@ -94,7 +94,7 @@ const SignIn = () => {
         if (!biometricsEnabled) {
           setShowBiometricModal(true);
         } else {
-          router.replace("/(tabs)/home");
+          router.replace("/(tabs)/ai");
         }
       }
     };
@@ -146,7 +146,7 @@ const SignIn = () => {
         await SecureStore.setItemAsync("biometricsEnabled", "true");
         await SecureStore.setItemAsync("isLocked", "false");
         setShowBiometricModal(false);
-        router.replace("/(tabs)/home");
+        router.replace("/(tabs)/ai");
       }
     } catch (error) {
       console.error("Biometric authentication error:", error);
@@ -158,7 +158,7 @@ const SignIn = () => {
     await SecureStore.setItemAsync("biometricsEnabled", "skipped");
     await SecureStore.setItemAsync("isLocked", "false");
     setShowBiometricModal(false);
-    router.replace("/(tabs)/home");
+    router.replace("/(tabs)/ai");
   };
 
   const handleContinueFromWelcome = () => {

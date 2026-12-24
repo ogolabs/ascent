@@ -385,12 +385,76 @@ paths:
       summary: Trigger an idempotent block indexing tick (Cloud Scheduler)
       tags:
         - Indexer
+  /ai/chat:
+    post:
+      description: >-
+        Routes natural-language wallet requests via Gemini (configurable AI_MODEL, defaulting to
+        gemini-3.1-flash-lite with gemini-3.5-flash-lite fallback) or a safe local fallback when
+        GEMINI_API_KEY is unset. Returns plain-English text and optional branded inline card
+        payloads. Never signs or executes transactions.
+      operationId: AiAgentController_chat
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiChatRequestDto'
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiChatResponseDto'
+      security:
+        - openfort-bearer: []
+      summary: Send a voice transcript or text prompt to Ascent AI (read + draft only)
+      tags:
+        - AI Agent
+  /ai/history:
+    get:
+      operationId: AiAgentController_getHistory
+      parameters:
+        - name: sessionId
+          required: true
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiHistoryResponseDto'
+      security:
+        - openfort-bearer: []
+      summary: Get recent saved AI conversation turns (30-day TTL)
+      tags:
+        - AI Agent
+    delete:
+      operationId: AiAgentController_clearHistory
+      parameters:
+        - name: sessionId
+          required: true
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+      security:
+        - openfort-bearer: []
+      summary: Clear saved AI conversation history for a session
+      tags:
+        - AI Agent
 info:
   title: Ascent Wallet API
   description: >-
     Ethical, gasless, self-custodial stablecoin super-app backend on Electroneum Smart Chain (52014
     / 5201420). Powered by NestJS + Fastify + MongoDB Atlas + Openfort Managed Cloud + Hyperlane.
-  version: 0.3.0
+  version: 0.4.0
   contact: {}
 tags:
   - name: Health
@@ -409,6 +473,8 @@ tags:
     description: 5-pillar Hyperlane Warp Routes, quotes, status, payment links & ICA V3
   - name: Indexer
     description: Confirmed transaction history & Cloud Scheduler tick
+  - name: AI Agent
+    description: Read + draft-only voice/text assistant powered by Gemini
 servers: []
 components:
   securitySchemes:
@@ -762,3 +828,76 @@ components:
       required:
         - principalSignedTx
         - feeSignedTx
+    AiChatRequestDto:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Send 5 tUSDC to @alex
+          description: User voice transcript or text prompt (max 1,000 chars).
+        sessionId:
+          type: string
+          example: default
+          description: Optional conversation session identifier.
+        locale:
+          type: string
+          example: en-US
+          description: Optional BCP-47 locale tag for replies.
+      required:
+        - message
+    AiChatResponseDto:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          example: default
+        mode:
+          type: string
+          example: gemini
+        model:
+          type: string
+          example: gemini-3.1-flash-lite
+        reply:
+          type: string
+          example: >-
+            I prepared a draft transfer of 5.00 tUSDC. Review the fees below and confirm with
+            biometrics to send.
+        card:
+          type: object
+          description: Optional branded inline card payload to render in the stream.
+        requiresUserConfirmation:
+          type: boolean
+          example: false
+          description: 'Always false: AI never signs or submits transactions automatically.'
+        sessionLimitReached:
+          type: boolean
+          example: false
+          description: >-
+            True when the chat session has reached its turn limit and the user should start a new
+            chat.
+      required:
+        - sessionId
+        - mode
+        - model
+        - reply
+        - requiresUserConfirmation
+    AiHistoryResponseDto:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          example: default
+        messages:
+          description: Recent saved conversation turns (auto-expires after 30 days).
+          type: array
+          items:
+            type: string
+        sessionLimitReached:
+          type: boolean
+          example: false
+          description: >-
+            True when the chat session has reached its turn limit and the user should start a new
+            chat.
+      required:
+        - sessionId
+        - messages

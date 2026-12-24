@@ -12,6 +12,7 @@ import {
   requestGasSponsorship,
 } from "@/services/walletApi";
 import type { FeeBreakdown, Token, TransferResult } from "@/types/interfaces";
+import { setSystemPromptActive } from "@/utils/appLockGuard";
 import { devError, devLog, devWarn } from "@/utils/devLog";
 import {
   DEFAULT_FEE_CONFIG,
@@ -81,10 +82,15 @@ async function confirmBiometricsIfAvailable(): Promise<boolean> {
       return true;
     }
 
-    const result = await LocalAuthentication.authenticateAsync({
-      promptMessage: "Confirm Ascent transfer",
-    });
-    return result.success;
+    setSystemPromptActive(true);
+    try {
+      const result = await LocalAuthentication.authenticateAsync({
+        promptMessage: "Confirm Ascent transfer",
+      });
+      return result.success;
+    } finally {
+      setSystemPromptActive(false);
+    }
   } catch {
     return false;
   }

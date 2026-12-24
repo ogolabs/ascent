@@ -1,18 +1,33 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { AppState, View, Text, Pressable, ActivityIndicator, Platform, Image } from "react-native";
+import {
+  AppState,
+  View,
+  Text,
+  Pressable,
+  ActivityIndicator,
+  Platform,
+  Image,
+} from "react-native";
 import * as SecureStore from "expo-secure-store";
 import * as LocalAuthentication from "expo-local-authentication";
-import { router } from "expo-router";
 import GradientButton from "@/components/GradientButton";
 import { MaterialIcons } from "@expo/vector-icons";
+import { setSystemPromptActive } from "@/utils/appLockGuard";
+import { devError } from "@/utils/devLog";
 
 const BiometricUnlockOverlay = ({ onUnlock }: { onUnlock: () => void }) => {
   const [isAuthenticating, setIsAuthenticating] = useState(false);
-  const [biometricType, setBiometricType] = useState<"face" | "fingerprint" | "devicePin" | null>(null);
+  const [biometricType, setBiometricType] = useState<
+    "face" | "fingerprint" | "devicePin" | null
+  >(null);
 
+  const isAuthenticatingRef = useRef(false);
   const lockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleBiometricAuth = useCallback(async () => {
+    if (isAuthenticatingRef.current) return;
+    isAuthenticatingRef.current = true;
+    setSystemPromptActive(true);
     try {
       setIsAuthenticating(true);
       const result = await LocalAuthentication.authenticateAsync({
@@ -24,11 +39,14 @@ const BiometricUnlockOverlay = ({ onUnlock }: { onUnlock: () => void }) => {
       if (result.success) {
         await SecureStore.setItemAsync("isLocked", "false");
         onUnlock();
-        router.replace("/(tabs)/home");
       }
     } catch (error) {
-      console.error("Authentication error:", error);
+      devError("Biometrics", "Unlock authentication error", {
+        message: error instanceof Error ? error.message : "Unknown error",
+      });
     } finally {
+      setSystemPromptActive(false);
+      isAuthenticatingRef.current = false;
       setIsAuthenticating(false);
     }
   }, [onUnlock]);
@@ -69,6 +87,9 @@ const BiometricUnlockOverlay = ({ onUnlock }: { onUnlock: () => void }) => {
     })();
 
     void (async () => {
+      if (isAuthenticatingRef.current) return;
+      isAuthenticatingRef.current = true;
+      setSystemPromptActive(true);
       try {
         setIsAuthenticating(true);
         const result = await LocalAuthentication.authenticateAsync({
@@ -80,11 +101,14 @@ const BiometricUnlockOverlay = ({ onUnlock }: { onUnlock: () => void }) => {
         if (!cancelled && result.success) {
           await SecureStore.setItemAsync("isLocked", "false");
           onUnlock();
-          router.replace("/(tabs)/home");
         }
       } catch (error) {
-        console.error("Authentication error:", error);
+        devError("Biometrics", "Unlock authentication error", {
+          message: error instanceof Error ? error.message : "Unknown error",
+        });
       } finally {
+        setSystemPromptActive(false);
+        isAuthenticatingRef.current = false;
         if (!cancelled) {
           setIsAuthenticating(false);
         }
@@ -111,6 +135,9 @@ const BiometricUnlockOverlay = ({ onUnlock }: { onUnlock: () => void }) => {
   }, [handleBiometricAuth, onUnlock]);
 
   const handleDevicePinAuth = async () => {
+    if (isAuthenticatingRef.current) return;
+    isAuthenticatingRef.current = true;
+    setSystemPromptActive(true);
     try {
       setIsAuthenticating(true);
       const result = await LocalAuthentication.authenticateAsync({
@@ -122,11 +149,14 @@ const BiometricUnlockOverlay = ({ onUnlock }: { onUnlock: () => void }) => {
       if (result.success) {
         await SecureStore.setItemAsync("isLocked", "false");
         onUnlock();
-        router.replace("/(tabs)/home");
       }
     } catch (error) {
-      console.error("Device PIN auth error:", error);
+      devError("Biometrics", "Device PIN auth error", {
+        message: error instanceof Error ? error.message : "Unknown error",
+      });
     } finally {
+      setSystemPromptActive(false);
+      isAuthenticatingRef.current = false;
       setIsAuthenticating(false);
     }
   };
@@ -147,14 +177,16 @@ const BiometricUnlockOverlay = ({ onUnlock }: { onUnlock: () => void }) => {
           <Text className="text-white text-xl font-semibold text-center mb-2">
             Unlock Your Wallet
           </Text>
-          
+
           {(biometricType === "face" || biometricType === "fingerprint") && (
             <>
               <Text className="text-gray-400 text-base text-center mb-8">
-                {Platform.OS === 'ios' ? 'Use Face ID or PIN to unlock your wallet' : 'Use your fingerprint to unlock your wallet'}
+                {Platform.OS === "ios"
+                  ? "Use Face ID or PIN to unlock your wallet"
+                  : "Use your fingerprint to unlock your wallet"}
               </Text>
-              <Pressable 
-                onPress={handleBiometricAuth} 
+              <Pressable
+                onPress={() => void handleBiometricAuth()}
                 disabled={isAuthenticating}
                 className="py-6 rounded-xl items-center mb-5 justify-center"
               >
@@ -162,9 +194,9 @@ const BiometricUnlockOverlay = ({ onUnlock }: { onUnlock: () => void }) => {
                   <ActivityIndicator color="#5CC6FF" />
                 ) : (
                   <MaterialIcons
-                    name={Platform.OS === 'ios' ? "face" : "fingerprint"} 
-                    size={108} 
-                    color="#5CC6FF" 
+                    name={Platform.OS === "ios" ? "face" : "fingerprint"}
+                    size={108}
+                    color="#5CC6FF"
                   />
                 )}
               </Pressable>
@@ -177,7 +209,7 @@ const BiometricUnlockOverlay = ({ onUnlock }: { onUnlock: () => void }) => {
                 Use your device PIN/password to unlock
               </Text>
               <GradientButton
-                onPress={handleDevicePinAuth}
+                onPress={() => void handleDevicePinAuth()}
                 disabled={isAuthenticating}
                 colors={["#EFEDCE", "#5CC6FF"]}
                 style={{ width: "100%", marginTop: 20 }}

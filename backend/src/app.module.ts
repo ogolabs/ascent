@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { MongooseModule } from "@nestjs/mongoose";
+import { AiAgentModule } from "./ai-agent/ai-agent.module";
 import { AuthModule } from "./auth/auth.module";
 import { BlockchainModule } from "./blockchain/blockchain.module";
 import { CacheModule } from "./cache/cache.module";
@@ -46,6 +47,7 @@ import { RelayerModule } from "./relayer/relayer.module";
     HyperlaneModule,
     RelayerModule,
     IndexerModule,
+    AiAgentModule,
   ],
   controllers: [HealthController],
 })

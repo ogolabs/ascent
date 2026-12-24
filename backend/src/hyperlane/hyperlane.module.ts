@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { MongooseModule } from "@nestjs/mongoose";
 import { OpenfortAuthGuard } from "../auth/guards/openfort-auth.guard";
+import { CacheModule } from "../cache/cache.module";
 import { HyperlaneController } from "./hyperlane.controller";
 import { HyperlaneService } from "./hyperlane.service";
 import {
@@ -15,6 +16,7 @@ import { WarpRoute, WarpRouteSchema } from "./schemas/warp-route.schema";
       { name: WarpRoute.name, schema: WarpRouteSchema },
       { name: CrossChainIntent.name, schema: CrossChainIntentSchema },
     ]),
+    CacheModule,
   ],
   controllers: [HyperlaneController],
   providers: [HyperlaneService, OpenfortAuthGuard],

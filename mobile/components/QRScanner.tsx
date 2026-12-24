@@ -11,6 +11,7 @@ import {
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
+import { setSystemPromptActive } from '@/utils/appLockGuard';
 import { parseRecipientQr } from '@/utils/qrParser';
 
 interface QRCodeScannerProps {
@@ -32,7 +33,14 @@ const QRCodeScanner: React.FC<QRCodeScannerProps> = ({
   const [flashOn, setFlashOn] = useState(false);
 
   const requestCameraPermission = useCallback(async () => {
-    const { granted } = await requestPermission();
+    setSystemPromptActive(true);
+    let granted = false;
+    try {
+      const res = await requestPermission();
+      granted = res.granted;
+    } finally {
+      setSystemPromptActive(false);
+    }
     if (!granted) {
       Alert.alert(
         'Camera Permission',

@@ -108,6 +108,8 @@ describe("RelayerService atomic idempotency", () => {
       checkRateLimit: jest
         .fn()
         .mockResolvedValue({ allowed: true, remaining: 19 }),
+      getJson: jest.fn().mockResolvedValue(null),
+      setJson: jest.fn().mockResolvedValue(undefined),
     } as unknown as CacheService;
 
     return {

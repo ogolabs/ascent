@@ -35,5 +35,5 @@ export default function App() {
 
   if (wallets.length === 0) return <Redirect href="/(auth)/sign-in" />;
 
-  return <Redirect href="/(tabs)/home" />;
+  return <Redirect href="/(tabs)/ai" />;
 }

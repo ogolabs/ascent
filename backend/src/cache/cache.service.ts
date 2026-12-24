@@ -61,6 +61,15 @@ export class CacheService {
     });
   }
 
+  async delete(key: string): Promise<void> {
+    if (this.redis) {
+      await this.redis.del(key);
+      return;
+    }
+
+    this.memory.delete(key);
+  }
+
   async checkRateLimit(
     key: string,
     limit: number,

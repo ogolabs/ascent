@@ -30,6 +30,7 @@ export interface IndexedTransactionItem {
   amountBaseUnits: string;
   chainId: number;
   timestamp: string;
+  isServiceFee?: boolean;
 }
 
 export interface UserTransactionsResponse {
@@ -37,6 +38,18 @@ export interface UserTransactionsResponse {
   items: IndexedTransactionItem[];
   limit: number;
   offset: number;
+}
+
+export interface UserProfileData {
+  openfortPlayerId: string;
+  walletAddress: string;
+  handle?: string;
+  email?: string;
+  name?: string;
+  avatarUrl?: string;
+  linkedProviders: string[];
+  chainId: number;
+  lastLoginAt: string;
 }
 
 function getApiBaseUrl(): string {
@@ -362,4 +375,36 @@ export async function fetchUserTransactions(
     offset,
   });
   return data;
+}
+
+export async function fetchUserProfile(
+  accessToken: string | null
+): Promise<UserProfileData | null> {
+  const baseUrl = getApiBaseUrl();
+  if (!baseUrl || !accessToken) {
+    return null;
+  }
+
+  try {
+    const response = await fetch(`${baseUrl}/auth/me`, {
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+    if (!response.ok) {
+      devWarn("WalletAPI", "GET /auth/me returned non-OK status", {
+        status: response.status,
+      });
+      return null;
+    }
+
+    const body = (await response.json()) as { user?: UserProfileData };
+    return body.user ?? null;
+  } catch (err) {
+    devError("WalletAPI", "GET /auth/me network error", {
+      message: err instanceof Error ? err.message : "Unknown error",
+    });
+    return null;
+  }
 }
