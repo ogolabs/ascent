@@ -33,6 +33,8 @@ export const DEFAULT_FEE_CONFIG = {
 const TWO_ERC20_TRANSFERS_GAS_LIMIT = 140_000n;
 const GAS_BUFFER_PERCENT = 115n;
 const LEASE_MS = 30_000;
+const FEE_CONFIG_CACHE_KEY = "ascent:fee-config:v1";
+const FEE_CONFIG_CACHE_TTL_SECONDS = 60;
 
 @Injectable()
 export class RelayerService {
@@ -49,6 +51,18 @@ export class RelayerService {
   ) {}
 
   async getFeeConfig() {
+    const cached = await this.cacheService.getJson<{
+      feeBps: number;
+      maxFeeAmount: string;
+      decimals: number;
+      enabled: boolean;
+      gasVaultAddress: string | null;
+      treasuryAddress: string | null;
+    }>(FEE_CONFIG_CACHE_KEY);
+    if (cached) {
+      return cached;
+    }
+
     const doc = await this.feeConfigModel
       .findOne({ key: "default" })
       .lean<FeeConfig>()
@@ -56,7 +70,7 @@ export class RelayerService {
       .catch(() => null);
 
     const active = doc ?? DEFAULT_FEE_CONFIG;
-    return {
+    const result = {
       feeBps: active.feeBps,
       maxFeeAmount: active.maxFeeAmount,
       decimals: active.decimals,
@@ -66,6 +80,13 @@ export class RelayerService {
       treasuryAddress:
         this.configService.get<string>("TREASURY_ADDRESS")?.trim() || null,
     };
+
+    await this.cacheService.setJson(
+      FEE_CONFIG_CACHE_KEY,
+      result,
+      FEE_CONFIG_CACHE_TTL_SECONDS
+    );
+    return result;
   }
 
   async sponsorGas(params: {
@@ -292,9 +313,39 @@ export class RelayerService {
       params.feeSignedTx as Hex
     );
 
+    void this.invalidateCachesAfterBroadcast(principalTxHash).catch(
+      () => undefined
+    );
+
     return {
       principalTxHash,
       feeTxHash,
     };
+  }
+
+  private async invalidateCachesAfterBroadcast(
+    principalTxHash: Hex
+  ): Promise<void> {
+    if (
+      typeof this.electroneumService.getPublicClient !== "function" ||
+      typeof this.electroneumService.getChain !== "function"
+    ) {
+      return;
+    }
+
+    const publicClient = this.electroneumService.getPublicClient();
+    const chainId = this.electroneumService.getChain().id;
+
+    const receipt = await publicClient.waitForTransactionReceipt({
+      hash: principalTxHash,
+      timeout: 30_000,
+    });
+
+    await Promise.all([
+      this.cacheService.delete(`ascent:indexer:synced:${chainId}`),
+      this.cacheService.delete(
+        `ascent:ai:balances:${receipt.from.toLowerCase()}`
+      ),
+    ]);
   }
 }

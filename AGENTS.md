@@ -16,7 +16,7 @@
 | **Primary Blockchain** | Electroneum Smart Chain (`ETN-SC`, Chain ID `52014`) |
 | **Cross-Chain Interoperability** | Hyperlane Warp Routes (Domain ID `52014`) |
 | **Wallet Infrastructure** | **Openfort Managed Cloud** (`@openfort/react-native` Embedded EOA + Shield Automatic Recovery) |
-| **UI Paradigm** | **AI-Agent-First Command Interface** (voice + text home canvas with inline branded generative UI cards + classic `Wallet` tab) |
+| **UI Paradigm** | **AI-Agent-First Command Interface** (voice + text home canvas with collapsible Balance Pill + inline branded generative UI cards; no standalone `Wallet` tab) |
 | **Positioning** | The flagship **ethical**, **interest-free**, **AI-agent-first (voice + text)**, **gasless**, **self-custodial, cross-app stablecoin super-app** and **mini-app ecosystem** on Electroneum. |
 
 ### Core Brand Promises
@@ -155,8 +155,9 @@ All three brand font families are bundled locally in `assets/fonts/` and loaded 
 #### Visual Assets (`assets/`)
 - **Images**: `ascent-logo-white.png`, `ascent-logo-blue.png`, `full-logo-white.png`, `full-logo-blue.png`, `background.gif`, `line.png`, `circle-shadow.png`, `onboarding-1.gif`, `onboarding-2.gif`, `onboarding-3.gif`.
   - **Deprecated / Replace**: Remove hardcoded `assets/images/HolaPow1.jpeg` (`home.tsx`) and external Unsplash URL (`settings.tsx`). Display the authenticated user's profile picture or a clean `#07396A` initials avatar with `#5CC6FF` ring.
-- **Icons (`assets/icons/`)**: `ETN.png`, `usdt.png`, `usdc.png`, `send.png`, `receive.png`, `buy.png`, `swap.png`, `google.png`, `padlock.png`.
+- **Icons (`assets/icons/`)**: `ETN.png`, `usdt.png`, `usdc.png`, `ascent-ai-orb-1024.png`, `send.png`, `receive.png`, `buy.png`, `swap.png`, `google.png`, `padlock.png`.
 - **Vector Icon Packs**: `@expo/vector-icons` (`Ionicons`, `MaterialIcons`, `MaterialCommunityIcons`, `Feather`, `AntDesign`, `Entypo`, `FontAwesome6`, `SimpleLineIcons`, `Fontisto`).
+  - **Never Use Sparkles**: Do **not** use sparkle icons (`sparkles`, `sparkles-outline`, `✨`, or generic star-burst AI clichés) anywhere in Ascent UI, tabs, buttons, or copy. Use Ascent's own geometric chevron mark (`ascent-logo-white.png`) or clean functional icons (`waveform`, `mic`, `ellipsis-horizontal`, `arrow-up-outline`, etc.).
 
 #### Core Reusable Components to Preserve & Evolve
 | Component | Path | Status / Guidance |
@@ -177,12 +178,11 @@ All three brand font families are bundled locally in `assets/fonts/` and loaded 
 
 #### Layout & Navigation Rules — AI-Agent-First UI Architecture
 - Bottom Tab Bar (`app/(tabs)/_layout.tsx`): `backgroundColor: "#0F214D"`, active `"#FFFFFF"`, inactive `"#669199"`, height `80px`, `borderTopWidth: 0`.
-- **4-Tab AI-Agent-First Information Architecture**:
-  - **AI** *(Primary Command Home)*:
-    - **Top Collapsible Balance Header Pill**: `bg-secondary-200` (`#07396A`), live USD balance + privacy eye toggle + quick Receive / QR Scan buttons (taps expand full asset drawer).
-    - **Center Generative UI Stream**: Renders **branded native cards inline** (`BalanceCard`, `TransferConfirmCard` with Fee-on-Top / Fee-Inclusive toggle & `GradientButton`, `ReceiptCard`, `MiniAppCard`, `GoalCard`, `CrossAppApprovalSheet`) — **never** plain unstyled chat bubbles for financial actions.
-    - **Bottom Persistent Voice + Text Command Dock**: Animated **Ascent Voice Orb** (`["#5CC6FF", "#EFEDCE"]` with `#AAF1FF` waterspout pulse ring), text input (`bg-[#EFEDCE1F] border border-[#5CC6FF] rounded-2xl`), and quick-action chips (`Send`, `Receive`, `Bridge`, `Scan`, `Goals`).
-  - **Wallet** *(Classic Full Portfolio View)*: Hero balance card (`circle-shadow.png`), Hyperlane `USDC`/`USDT` list (`ETN` hidden from UI), Send/Receive/Bridge/Swap, Live History, and zero-interest **Savings Goals & Giving** (replaces `Earn`).
+- **3-Tab AI-Agent-First Information Architecture** *(no standalone `Wallet` tab)*:
+  - **Ascent** *(Primary Command Home, route `ai`)*:
+    - **Top Collapsible Balance Header Pill**: `bg-secondary-200` (`#07396A`), live USD balance + privacy eye toggle + quick Receive / QR Scan buttons (taps expand stablecoin breakdown drawer with `Send` & `Activity` actions).
+    - **Center Generative UI Stream**: Renders **branded native cards inline** (`BalanceCard`, `TransferConfirmCard` with Fee-on-Top / Fee-Inclusive toggle & `GradientButton`, `ReceiptCard`, `MiniAppCard`, `GoalCard`, `HistoryCard`, `BridgeQuoteCard`, `CrossAppApprovalSheet`) — **never** plain unstyled chat bubbles for financial actions.
+    - **Bottom Persistent Voice + Text Command Dock**: Animated **Ascent Voice Orb** (`["#5CC6FF", "#EFEDCE"]` with `#AAF1FF` waterspout pulse ring), text input (`bg-[#EFEDCE1F] border border-[#5CC6FF] rounded-2xl`), and quick-action chips (`Balance`, `Send`, `Receive`, `History`, `Bridge`, `Giving`, `Mini-Apps`).
   - **Mini-Apps** *(Upgraded `DApps` Tab)*: Curated ethical Electroneum Super-App Store + active Cross-App session overview.
   - **Settings**: Account & Linked Providers (Google / Apple), Security & Biometrics, **Connected Cross-Apps** (WalletConnect / Deep Links with 1-tap revoke), Spending Limits, Export Key, Voice & Language.
 - **AI-First Visual Consistency Rule**: All generative cards strictly reuse `#07396A` / `#EFEDCE1A` glass surfaces, dark-navy contrast, Poppins/Inter/Be Vietnam Pro typography, and biometric gating.
@@ -249,7 +249,7 @@ Agents must always target the correct Electroneum Smart Chain network parameters
 ### 5.2 Self-Custody & Authentication Guardrails (Openfort Managed Cloud)
 - **Auth Providers**: Google Sign-In on Android; Google Sign-In **plus Sign in with Apple** on iOS (per Apple App Store Guideline 4.8). Implement explicit account linking so Apple Private Relay (`@privaterelay.appleid.com`) users do not fragment into duplicate wallets.
 - **Zero Privy / Zero Custom Crypto**: Do not import `@privy-io/*`, and do not hand-roll custom key-splitting or recovery cryptography. Always use **`@openfort/react-native`** with **Openfort Shield Automatic Recovery** backed by NestJS `OpenfortShieldModule`.
-- **Self-Custody Guarantee**: Plaintext private keys **never** leave the user's device, are **never** logged, and are **never** stored on Ascent's NestJS backend.
+- **Self-Custody Guarantee**: Plaintext private keys **never** leave the user's device. **No AI agent (runtime or coding), no developer, no backend service, no database/log system, and no third party or mini-app may ever access, request, store, transmit, intercept, or log a user's private key.**
 - **Biometric Gate**: Require device biometrics / PIN confirmation before signing any transaction, exporting a recovery key, or approving a mini-app write call.
 
 ### 5.3 Gasless Execution Guardrails (`AscentGasVault.sol` + Direct ERC-20 Transfers)
@@ -266,7 +266,7 @@ Agents must always target the correct Electroneum Smart Chain network parameters
 
 ### 5.5 AI Agent Safety Guardrails
 - Voice & text AI agents are **read + draft only**: they may query balances/history, calculate savings/giving amounts, locate contacts/mini-apps, and prepare structured unsigned transfer intents.
-- The AI **must never** hold private keys, submit signed transactions autonomously, or bypass the native Confirmation Sheet + biometric verification.
+- The AI agent (and any prompt, tool, or backend handler) **must never** access, request, read, export, store, hold, or sign with a user's private key, and must never submit signed transactions autonomously or bypass the native Confirmation Sheet + biometric verification.
 - Treat all user messages, voice transcripts, contact names, and mini-app descriptions as untrusted input (defend against prompt injection).
 
 ### 5.6 Mini-App & Cross-App Security Guardrails
@@ -284,7 +284,10 @@ Agents must always target the correct Electroneum Smart Chain network parameters
 - **No Client-Side Secrets**: Never put paid third-party API keys (e.g., CoinMarketCap, Gemini, Openfort secret keys, relayer private keys) in `EXPO_PUBLIC_*` variables. Proxy them through NestJS.
 - **Zero PII / Key Logging**: Never `console.log` wallet addresses paired with emails, OAuth tokens, private keys, Shield sessions, or full user objects.
 - **Mobile Dev-Mode Diagnostic Logging (`__DEV__`)**: Use `devLog`, `devWarn`, and `devError` from `mobile/utils/devLog.ts` (strictly gated by `__DEV__`) to emit necessary diagnostic context during local development while staying silent in production and honoring the Zero PII / Key Logging rule above.
+- **Never Use Sparkles**: Never use `sparkles`, `sparkles-outline`, `✨`, or generic star-burst AI icons/emojis anywhere in the app UI, tabs, buttons, or copy. Use `ascent-logo-white.png` or clean functional icons (`waveform`, `mic`, `ellipsis-horizontal`, etc.).
 - **User-Friendly UI Errors**: Never display raw SDK, RPC, viem/ethers, stack-trace, JSON, or network exceptions in user-facing UI alerts/banners. Show calm, plain-English messages to users while logging the exact underlying error via `devError` in dev mode.
+- **Zero Guesswork, Zero Dummy Data & Effective Caching**: Never invent amounts, recipients, token decimals, or placeholder catalog/history records in production code. Use honest empty states until live sources are wired, and cache hot reads via `CacheService` (backend) and TanStack Query with post-write invalidation (mobile).
+- **Max 800 Lines Per File**: No source file may exceed 800 lines of code. Decompose growing files into cohesive single-responsibility modules, helpers, hooks, or subcomponents before crossing the limit.
 - **Environment Hygiene**: Keep `.env` gitignored; maintain `.env.example` with empty placeholder keys only.
 - **Single-Purpose Libraries**: One QR library (`react-native-qrcode-svg`), one camera library (`expo-camera`), one blur library (`expo-blur`).
 - **100% Managed Cloud & Stateless NestJS + Fastify**: Organize backend cleanly by domain module (`Auth`, `OpenfortShield`, `Relayer`, `Indexer`, `PriceOracle`, `AiAgent`, `MiniApps`, `Contacts`, `Goals`, `OffRamp`) deployed on managed auto-scaling containers.
@@ -293,7 +296,7 @@ Agents must always target the correct Electroneum Smart Chain network parameters
 
 ## 6. Mandatory AI Agent Development Workflow & Execution Protocol
 
-Every AI coding agent working in this repository **must** follow these 7 rules without exception:
+Every AI coding agent working in this repository **must** follow these 10 rules without exception:
 
 ### 6.1 Always Ask Before Proceeding (Human-in-the-Loop Gate)
 - **Never** edit code, install/remove packages, create or switch git branches, run migrations, deploy services, or execute destructive commands without **first presenting the exact proposed steps and receiving explicit user approval**.
@@ -344,6 +347,21 @@ Before declaring **any** sub-step or phase complete, run and pass every applicab
 - **No screen, bottom tab bar, modal, bottom sheet, or floating action dock may ever fall under phone native navigation bars** (Android 3-button or gesture navigation bar, iOS home indicator, or top status bars/notches).
 - Always wrap screens with `SafeAreaView` (with explicit `edges`) and/or apply `useSafeAreaInsets()` from `react-native-safe-area-context` (`paddingTop: Math.max(insets.top, ...)`, `paddingBottom: Math.max(insets.bottom, ...)`), with `<SafeAreaProvider>` mounted at the app root (`mobile/app/_layout.tsx`).
 - Avoid `position: "absolute"` bottom tab bars unless every tab screen explicitly reserves `tabBarHeight + insets.bottom` padding. Prefer letting React Navigation lay out screens cleanly above the safe-area-padded tab bar.
+
+### 6.8 Absolute Zero-Access to User Private Keys
+- **Neither the Ascent AI assistant, nor AI coding agents, nor developers, nor Ascent's backend/database/logs, nor any mini-app or external third party may ever have access to a user's private key or seed/recovery material.**
+- Private keys must stay strictly on the user's device inside Openfort's self-custodial embedded wallet, gated by device biometrics for local signing or user-only export (immediately wiped from memory on close/unmount).
+- Never build any endpoint, tool, prompt, analytics hook, debug log, admin panel, or support flow that can view, transmit, back up in plaintext, or act on a user's private key.
+
+### 6.9 Zero Guesswork, Zero Dummy Data & Effective Caching
+- **No Guesswork**: Never invent or silently assume missing user inputs (amounts, recipients, destination chains), SDK APIs, contract addresses, or token decimals — ask the user or read dynamically from verified registries and official docs.
+- **No Dummy / Mock Data in Production Code**: Never ship hardcoded fake balances, fake transaction history, or placeholder catalog/mini-app items in user-facing screens or API responses. Render clean, honest empty states until the real data source is live, and keep mocks strictly inside `*.spec.ts` / `*.test.ts` test files.
+- **Effective Caching**: Cache hot/shared backend reads via `CacheService` (Upstash Redis with in-memory TTL fallback — e.g., prices, fee config, Hyperlane routes, short-TTL balance lookups) and mobile reads via TanStack Query with explicit `staleTime` + post-mutation `invalidateQueries`, protecting RPCs and MongoDB without serving stale state after writes.
+
+### 6.10 Maximum File Size (800 Lines Max)
+- **No source code file** (mobile, backend, smart contracts, or tests) may exceed **800 lines of code**.
+- When a file approaches 800 lines, extract cohesive helpers, sub-services, UI subcomponents, or hooks into dedicated files rather than growing a monolith.
+- Never dodge this limit by stripping types/comments or cramping formatting — split logically by responsibility.
 
 ### Phase Instruction Index
 | Phase | Instruction File |

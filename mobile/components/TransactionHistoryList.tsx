@@ -76,6 +76,7 @@ export default function TransactionHistoryList({
 
   const renderItem = ({ item }: { item: IndexedTransactionItem }) => {
     const isGasSponsored = item.kind === "gas_sponsored";
+    const isServiceFee = !isGasSponsored && Boolean(item.isServiceFee);
     const isOutbound = item.from.toLowerCase() === walletAddress;
     const tokenMeta = isGasSponsored
       ? { symbol: "ETN", decimals: 18 }
@@ -93,14 +94,18 @@ export default function TransactionHistoryList({
 
     const badgeLabel = isGasSponsored
       ? "Gas Covered"
-      : isOutbound
-        ? "Sent"
-        : "Received";
+      : isServiceFee
+        ? "Service Fee"
+        : isOutbound
+          ? "Sent"
+          : "Received";
     const badgeColor = isGasSponsored
       ? "#5CC6FF"
-      : isOutbound
-        ? "#EFEDCE"
-        : "#34C759";
+      : isServiceFee
+        ? "#A5A5A5"
+        : isOutbound
+          ? "#EFEDCE"
+          : "#34C759";
 
     return (
       <TouchableOpacity
@@ -113,9 +118,11 @@ export default function TransactionHistoryList({
               name={
                 isGasSponsored
                   ? "flash-outline"
-                  : isOutbound
-                    ? "arrow-up-outline"
-                    : "arrow-down-outline"
+                  : isServiceFee
+                    ? "receipt-outline"
+                    : isOutbound
+                      ? "arrow-up-outline"
+                      : "arrow-down-outline"
               }
               size={18}
               color={badgeColor}
@@ -128,9 +135,11 @@ export default function TransactionHistoryList({
             <Text className="text-grey-100 text-xs font-i_regular_400 mt-0.5">
               {isGasSponsored
                 ? "Ascent Gas Vault"
-                : isOutbound
-                  ? `To ${formatAddress(item.to)}`
-                  : `From ${formatAddress(item.from)}`}
+                : isServiceFee
+                  ? "Ascent Service Fee"
+                  : isOutbound
+                    ? `To ${formatAddress(item.to)}`
+                    : `From ${formatAddress(item.from)}`}
             </Text>
             <Text className="text-grey-100 text-[11px] font-i_regular_400 mt-0.5">
               {formatDate(item.timestamp)}
@@ -154,7 +163,10 @@ export default function TransactionHistoryList({
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-primary px-4 pt-4">
+    <SafeAreaView
+      edges={["top", "bottom", "left", "right"]}
+      className="flex-1 bg-primary px-4 pt-4"
+    >
       <View className="flex-row items-center justify-between mb-6">
         <TouchableOpacity
           onPress={() => router.back()}
@@ -196,6 +208,7 @@ export default function TransactionHistoryList({
           keyExtractor={(item) => `${item.txHash}-${item.logIndex}`}
           renderItem={renderItem}
           showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: 24 }}
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}

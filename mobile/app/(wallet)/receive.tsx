@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import SimpleLineIcons from "@expo/vector-icons/SimpleLineIcons";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import * as Sharing from "expo-sharing";
 import { captureRef } from "react-native-view-shot";
@@ -21,18 +22,27 @@ import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAuth } from "@/contexts/AuthContext";
 import { getActiveChain } from "@/constants/chains";
-import { reserveUserHandle } from "@/services/walletApi";
+import {
+  fetchUserProfile,
+  reserveUserHandle,
+  type UserProfileData,
+} from "@/services/walletApi";
+import { setSystemPromptActive } from "@/utils/appLockGuard";
 import GradientButton from "@/components/GradientButton";
 
 export default function Receive() {
   const [copied, setCopied] = useState(false);
+  const [copiedHandle, setCopiedHandle] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const [showHandleModal, setShowHandleModal] = useState(false);
   const [handleInput, setHandleInput] = useState("");
-  const [claimedHandle, setClaimedHandle] = useState<string | null>(null);
+  const [localClaimedHandle, setLocalClaimedHandle] = useState<string | null>(
+    null
+  );
   const [isSavingHandle, setIsSavingHandle] = useState(false);
   const qrCodeRef = useRef<any>(null);
 
+  const queryClient = useQueryClient();
   const { user, getAccessToken } = useAuth();
   const activeChain = getActiveChain();
 
@@ -40,6 +50,17 @@ export default function Receive() {
     (account) => account.type === "wallet"
   );
   const walletAddress = walletAccount?.address ?? "";
+  const profileQueryKey = ["userProfile", walletAddress] as const;
+
+  const { data: profile, isLoading: isLoadingProfile } =
+    useQuery<UserProfileData | null>({
+      queryKey: profileQueryKey,
+      enabled: Boolean(walletAddress),
+      staleTime: 60_000,
+      queryFn: async () => fetchUserProfile(await getAccessToken()),
+    });
+
+  const claimedHandle = localClaimedHandle ?? profile?.handle ?? null;
 
   const handleCopyAddress = async () => {
     if (!walletAddress) return;
@@ -48,12 +69,24 @@ export default function Receive() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleCopyHandle = async () => {
+    if (!claimedHandle) return;
+    await Clipboard.setStringAsync(`@${claimedHandle}`);
+    setCopiedHandle(true);
+    setTimeout(() => setCopiedHandle(false), 2000);
+  };
+
   const handleClaimHandle = async () => {
     setIsSavingHandle(true);
     try {
       const token = await getAccessToken();
       const result = await reserveUserHandle(token, handleInput);
-      setClaimedHandle(result.handle);
+      setLocalClaimedHandle(result.handle);
+      queryClient.setQueryData<UserProfileData | null>(
+        profileQueryKey,
+        (prev) => (prev ? { ...prev, handle: result.handle } : prev)
+      );
+      void queryClient.invalidateQueries({ queryKey: profileQueryKey });
       setShowHandleModal(false);
       Alert.alert(
         "Handle Saved",
@@ -82,15 +115,25 @@ export default function Receive() {
       });
 
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, {
-          mimeType: "image/png",
-          dialogTitle: "Ascent Wallet QR Code",
-        });
+        setSystemPromptActive(true);
+        try {
+          await Sharing.shareAsync(uri, {
+            mimeType: "image/png",
+            dialogTitle: "Ascent Wallet QR Code",
+          });
+        } finally {
+          setSystemPromptActive(false);
+        }
       } else {
-        await Share.share({
-          url: uri,
-          title: "Ascent Wallet QR Code",
-        });
+        setSystemPromptActive(true);
+        try {
+          await Share.share({
+            url: uri,
+            title: "Ascent Wallet QR Code",
+          });
+        } finally {
+          setSystemPromptActive(false);
+        }
       }
     } catch {
       Alert.alert("Error", "Failed to share QR code. Please try again.");
@@ -152,10 +195,33 @@ export default function Receive() {
           </View>
 
           {claimedHandle ? (
-            <View className="bg-secondary-200 border border-blue-100/40 rounded-full px-4 py-1.5 mb-3">
-              <Text className="text-blue-100 text-sm font-b_semibold_600">
-                @{claimedHandle}
+            <View className="items-center mb-3">
+              <TouchableOpacity
+                onPress={() => void handleCopyHandle()}
+                activeOpacity={0.75}
+                className="flex-row items-center bg-secondary-200 border border-blue-100/40 rounded-full px-4 py-1.5"
+              >
+                <Text className="text-blue-100 text-sm font-b_semibold_600 mr-1.5">
+                  @{claimedHandle}
+                </Text>
+                <Ionicons
+                  name={copiedHandle ? "checkmark-outline" : "copy-outline"}
+                  size={14}
+                  color={copiedHandle ? "#34C759" : "#5CC6FF"}
+                />
+                {copiedHandle ? (
+                  <Text className="text-green text-xs font-b_semibold_600 ml-1">
+                    Copied
+                  </Text>
+                ) : null}
+              </TouchableOpacity>
+              <Text className="text-grey-100 text-[11px] font-i_regular_400 mt-1.5 text-center">
+                Username & email are for Ascent internal transfers only
               </Text>
+            </View>
+          ) : isLoadingProfile ? (
+            <View className="h-8 justify-center mb-3">
+              <ActivityIndicator size="small" color="#5CC6FF" />
             </View>
           ) : (
             <TouchableOpacity

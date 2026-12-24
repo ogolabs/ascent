@@ -21,6 +21,17 @@ import { useAuth } from "@/contexts/AuthContext";
 import LogoutModal from "@/modals/LogoutModal";
 import GradientButton from "@/components/GradientButton";
 import { SettingsRow, ToggleSwitch } from "@/components/SettingsUtils";
+import {
+  VOICE_LANGUAGE_KEY,
+  VOICE_REPLIES_KEY,
+} from "@/hooks/useVoiceAssistant";
+
+const VOICE_LANGUAGES = [
+  { code: "en-US", label: "English (US)" },
+  { code: "en-GB", label: "English (UK)" },
+  { code: "fr-FR", label: "Français" },
+  { code: "es-ES", label: "Español" },
+];
 
 const Settings: React.FC = () => {
   const [biometricUnlock, setBiometricUnlock] = useState<boolean>(false);
@@ -33,6 +44,8 @@ const Settings: React.FC = () => {
   const [showExportModal, setShowExportModal] = useState<boolean>(false);
   const [exportedKey, setExportedKey] = useState<string | null>(null);
   const [revealKey, setRevealKey] = useState<boolean>(false);
+  const [voiceRepliesEnabled, setVoiceRepliesEnabled] = useState<boolean>(true);
+  const [voiceLanguage, setVoiceLanguage] = useState<string>("en-US");
 
   const { user, logout, linkOAuthProvider, exportPrivateKey } = useAuth();
 
@@ -65,9 +78,15 @@ const Settings: React.FC = () => {
         const enabled = await SecureStore.getItemAsync("biometricsEnabled");
         const hasHardware = await LocalAuthentication.hasHardwareAsync();
         const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+        const savedVoiceReplies =
+          await SecureStore.getItemAsync(VOICE_REPLIES_KEY);
+        const savedVoiceLang =
+          await SecureStore.getItemAsync(VOICE_LANGUAGE_KEY);
         if (!cancelled) {
           setBiometricUnlock(enabled === "true");
           setBiometricAvailable(hasHardware && isEnrolled);
+          setVoiceRepliesEnabled(savedVoiceReplies !== "false");
+          if (savedVoiceLang) setVoiceLanguage(savedVoiceLang);
         }
       } catch (error) {
         console.error("Error checking biometric status:", error);
@@ -236,7 +255,10 @@ const Settings: React.FC = () => {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-primary">
+    <SafeAreaView
+      edges={["top", "left", "right"]}
+      className="flex-1 bg-primary"
+    >
       <Text className="text-center text-lg font-p_medium_500 text-white">
         Settings
       </Text>
@@ -376,6 +398,65 @@ const Settings: React.FC = () => {
               )}
             </TouchableOpacity>
             <View className="h-px bg-white/10" />
+          </View>
+
+          {/* Voice & AI Preferences Section */}
+          <View className="rounded-xl p-4 bg-[#EFEDCE1A]">
+            <Text className="text-white text-lg font-p_medium_500 mb-3">
+              Voice & AI
+            </Text>
+
+            <View className="h-px bg-white/10" />
+            <SettingsRow
+              title="Voice Replies"
+              rightComponent={
+                <ToggleSwitch
+                  value={voiceRepliesEnabled}
+                  onValueChange={(next) => {
+                    setVoiceRepliesEnabled(next);
+                    void SecureStore.setItemAsync(
+                      VOICE_REPLIES_KEY,
+                      next ? "true" : "false"
+                    );
+                  }}
+                />
+              }
+            />
+            <View className="h-px bg-white/10 mb-3" />
+
+            <Text className="text-grey text-xs font-i_regular_400 mb-2">
+              Voice Language
+            </Text>
+            <View className="flex-row flex-wrap gap-2">
+              {VOICE_LANGUAGES.map((lang) => {
+                const active = voiceLanguage === lang.code;
+                return (
+                  <TouchableOpacity
+                    key={lang.code}
+                    onPress={() => {
+                      setVoiceLanguage(lang.code);
+                      void SecureStore.setItemAsync(
+                        VOICE_LANGUAGE_KEY,
+                        lang.code
+                      );
+                    }}
+                    className={`px-3 py-1.5 rounded-full border ${
+                      active
+                        ? "bg-blue-100 border-blue-100"
+                        : "bg-secondary-200 border-white/10"
+                    }`}
+                  >
+                    <Text
+                      className={`text-xs font-b_medium_500 ${
+                        active ? "text-blue-200" : "text-white"
+                      }`}
+                    >
+                      {lang.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           </View>
 
           {/* Logout Button */}

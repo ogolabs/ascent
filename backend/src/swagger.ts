@@ -6,7 +6,7 @@ export function buildSwaggerConfig() {
     .setDescription(
       "Ethical, gasless, self-custodial stablecoin super-app backend on Electroneum Smart Chain (52014 / 5201420). Powered by NestJS + Fastify + MongoDB Atlas + Openfort Managed Cloud + Hyperlane."
     )
-    .setVersion("0.3.0")
+    .setVersion("0.4.0")
     .addBearerAuth(
       {
         type: "http",
@@ -43,5 +43,9 @@ export function buildSwaggerConfig() {
       "5-pillar Hyperlane Warp Routes, quotes, status, payment links & ICA V3"
     )
     .addTag("Indexer", "Confirmed transaction history & Cloud Scheduler tick")
+    .addTag(
+      "AI Agent",
+      "Read + draft-only voice/text assistant powered by Gemini"
+    )
     .build();
 }

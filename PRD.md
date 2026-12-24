@@ -129,7 +129,7 @@ Leverages Electroneum's live Hyperlane infrastructure from Day Zero:
   - **Top Collapsible Balance Header Pill** (`#07396A`): live USD balance, privacy eye toggle, quick Receive / QR Scan buttons (taps expand full asset drawer).
   - **Center Generative UI Stream**: renders **branded native cards inline** (`BalanceCard`, `TransferConfirmCard` with fee toggle & `GradientButton`, `ReceiptCard`, `BridgeQuoteCard`, `MiniAppCard`, `GoalCard`, `CrossAppApprovalSheet`) — never plain chat bubbles for financial actions.
   - **Bottom Persistent Voice + Text Dock**: animated **Ascent Voice Orb** (`["#5CC6FF", "#EFEDCE"]` with `#AAF1FF` pulse ring), text input (`bg-[#EFEDCE1F] border border-[#5CC6FF] rounded-2xl`), and quick-action chips (`Send`, `Receive`, `Bridge`, `Scan`, `Goals`).
-- **Model & Safety Guardrails**: NestJS `AiAgentModule` backed by **Gemini 2.5 Flash** function calling with strict Zod output validation. **Every write action requires explicit user confirmation + biometric authentication** — the AI can never sign or move funds silently.
+- **Model & Safety Guardrails**: NestJS `AiAgentModule` backed by **Gemini 3.1 Flash-Lite** (with **Gemini 3.5 Flash-Lite** fallback, configurable via `AI_MODEL` / `AI_FALLBACK_MODEL`) function calling with strict Zod output validation. **Every write action requires explicit user confirmation + biometric authentication** — the AI can never sign or move funds silently.
 - **Scam & Mistake Protection**: Flags newly seen addresses, duplicate sends, or unusual amounts before signing.
 
 ### FR-5 — Classic Wallet Portfolio Tab *(Phase 3 + Phase 6 Planned)*
@@ -212,11 +212,10 @@ ascent/
 
 All screens strictly follow [AGENTS.md](./AGENTS.md):
 
-- **4-Tab Navigation**:
-  1. **AI** — Primary voice + text command center with collapsible Balance Pill and inline generative cards.
-  2. **Wallet** — Classic full portfolio view (`USDC`, `USDT`, legacy balances; `ETN` hidden), Send/Receive/Bridge/Swap, history, zero-interest Goals & Giving.
-  3. **Mini-Apps** — Curated ethical Electroneum Super-App Store & active sessions.
-  4. **Settings** — Profile, Linked Accounts (Google ↔ Apple), Biometric Unlock, Export Private Key, Connected Cross-Apps (1-tap revoke), Spending Limits, Voice & Language.
+- **3-Tab Navigation** *(no standalone `Wallet` tab)*:
+  1. **Ascent** — Primary voice + text command center with collapsible Balance Pill (`Send`, `Receive`, `Activity`), and inline generative cards.
+  2. **Mini-Apps** — Curated ethical Electroneum Super-App Store & active sessions.
+  3. **Settings** — Profile, Linked Accounts (Google ↔ Apple), Biometric Unlock, Export Private Key, Connected Cross-Apps (1-tap revoke), Spending Limits, Voice & Language.
 - **Visual Tokens**: Dark Navy `#0F214D` canvas, `#07396A` hero/token cards, `#1E2A4A` modal sheets, Champagne `#EFEDCE` & Electric Sky `#5CC6FF` signature horizontal gradient CTAs, `#F21B1B` destructive actions.
 - **Typography**: Poppins (headings/balances), Inter (body/chat), Be Vietnam Pro (buttons/CTAs).
 - **Brand Assets**: Only the 4 official geometric chevron + 2×2 diamond lattice logos (`ascent-logo-*`, `full-logo-*`).
@@ -242,7 +241,7 @@ All screens strictly follow [AGENTS.md](./AGENTS.md):
 | **Phase 1** | `feat/openfort-auth` | **Pushed (`a32df94`)** | Openfort v2 auth + Shield recovery, NestJS + Swagger `/docs`, `com.ascentwallet.app` |
 | **Phase 2** | `feat/gas-vault-hyperlane-backend` | **Pushed (local verified)** | `AscentGasVault.sol` (13/13 Forge), 5-pillar Hyperlane/Relayer/Oracle/Indexer backend (18/18 Jest), Cloud Run config, OpenAPI v`0.2.0`, mobile registry (15/15 Jest) |
 | **Phase 3** | `feat/gasless-wallet-transfers` | Planned ([guide](./docs/phases/PHASE_3_CORE_WALLET_AND_GASLESS_TRANSFERS.md)) | `SendTokensModal` signed-pair gasless send + fee toggle, `@handle`, QR pay, PNG receipts, live history, legacy migration |
-| **Phase 4** | `feat/ai-agent-ui-voice` | Planned ([guide](./docs/phases/PHASE_4_AI_AGENT_FIRST_UI_AND_VOICE.md)) | Gemini 2.5 Flash `AiAgentModule`, AI-first primary tab, inline generative cards, Voice Orb |
+| **Phase 4** | `feat/ai-agent-ui-voice` | In Progress ([guide](./docs/phases/PHASE_4_AI_AGENT_FIRST_UI_AND_VOICE.md)) | Gemini 3.1 Flash-Lite `AiAgentModule`, AI-first primary tab, inline generative cards, Voice Orb |
 | **Phase 5** | `feat/mini-apps-cross-app` | Planned ([guide](./docs/phases/PHASE_5_MINI_APPS_AND_CROSS_APP.md)) | `@ascent-wallet/minikit` WebView bridge, WalletConnect v2, `ascent://` deep links, Settings revoke UI |
 | **Phase 6** | `feat/goals-growth-launch-hardening` | Planned ([guide](./docs/phases/PHASE_6_GOALS_GROWTH_LOAD_TEST_AND_OFFRAMP.md)) | Zero-interest Goals & Giving, atomic claim links, `k6` load tests, partner-gated off-ramp |
 

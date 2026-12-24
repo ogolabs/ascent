@@ -1,5 +1,6 @@
 import type { Model } from "mongoose";
 import type { ElectroneumService } from "../blockchain/electroneum.service";
+import type { CacheService } from "../cache/cache.service";
 import {
   ELECTRONEUM_HYPERLANE_CORE,
   addressToBytes32,
@@ -26,7 +27,17 @@ describe("HyperlaneService", () => {
       findOne: jest.fn(),
     } as unknown as Model<CrossChainIntentDocument>;
 
-    return new HyperlaneService(electroneumService, warpRouteModel, intentModel);
+    const cacheService = {
+      getJson: jest.fn().mockResolvedValue(null),
+      setJson: jest.fn().mockResolvedValue(undefined),
+    } as unknown as CacheService;
+
+    return new HyperlaneService(
+      electroneumService,
+      cacheService,
+      warpRouteModel,
+      intentModel
+    );
   }
 
   it("returns verified Electroneum core contracts and USDC/USDT Warp Routes", async () => {

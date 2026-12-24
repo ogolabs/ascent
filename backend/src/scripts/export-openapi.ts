@@ -10,6 +10,8 @@ import {
 } from "@nestjs/platform-fastify";
 import { SwaggerModule } from "@nestjs/swagger";
 import yaml from "js-yaml";
+import { AiAgentController } from "../ai-agent/ai-agent.controller";
+import { AiAgentService } from "../ai-agent/ai-agent.service";
 import { AuthController } from "../auth/auth.controller";
 import { AuthService } from "../auth/auth.service";
 import { OpenfortAuthGuard } from "../auth/guards/openfort-auth.guard";
@@ -38,6 +40,7 @@ import { buildSwaggerConfig } from "../swagger";
     HyperlaneController,
     RelayerController,
     IndexerController,
+    AiAgentController,
   ],
   providers: [
     OpenfortAuthGuard,
@@ -49,6 +52,7 @@ import { buildSwaggerConfig } from "../swagger";
     { provide: HyperlaneService, useValue: {} },
     { provide: RelayerService, useValue: {} },
     { provide: IndexerService, useValue: {} },
+    { provide: AiAgentService, useValue: {} },
   ],
 })
 class OpenApiExportModule {}

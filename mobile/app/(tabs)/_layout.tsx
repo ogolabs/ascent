@@ -1,8 +1,6 @@
 import { Redirect, Tabs } from "expo-router";
-import React, { useEffect, useState } from "react";
-import { StatusBar, AppState } from "react-native";
-import Entypo from "@expo/vector-icons/Entypo";
-import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
+import React from "react";
+import { StatusBar, Image } from "react-native";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import AntDesign from "@expo/vector-icons/AntDesign";
 import { AuthBoundary } from "@/contexts/AuthContext";
@@ -12,7 +10,6 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import * as SecureStore from "expo-secure-store";
 import BiometricUnlockOverlay from "@/components/BiometricUnlockOverlay";
 import { useAppStateLock } from "@/hooks/useAppStateLock";
 import { InactiveOverlay } from "@/components/InactiveOverlay";
@@ -25,76 +22,40 @@ const COLORS = {
   background: "#0F214D",
 } as const;
 
-// Tab Configuration
+// Tab Configuration — AI-Agent-First 3-Tab IA
 const TABS: TabConfig[] = [
   {
-    name: "home",
-    title: "Home",
-    icon: (color) => <Entypo name="home" size={24} color={color} />,
-  },
-  {
-    name: "earn",
-    title: "Earn",
-    icon: (color) => (
-      <FontAwesome6 name="hand-holding-dollar" size={20} color={color} />
+    name: "ai",
+    title: "Ascent",
+    icon: (_color, focused) => (
+      <Image
+        source={require("../../assets/icons/ascent-ai-orb-1024.png")}
+        style={{
+          width: 28,
+          height: 28,
+          borderRadius: 14,
+          opacity: focused ? 1 : 0.55,
+        }}
+        resizeMode="cover"
+      />
     ),
   },
   {
     name: "dapps",
-    title: "DApps",
-    icon: (color) => <AntDesign name="appstore" size={24} color={color} />,
+    title: "Mini-Apps",
+    icon: (color) => <AntDesign name="appstore" size={22} color={color} />,
   },
   {
     name: "settings",
     title: "Settings",
-    icon: (color) => <MaterialIcons name="settings" size={24} color={color} />,
+    icon: (color) => <MaterialIcons name="settings" size={22} color={color} />,
   },
 ];
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
-  const [isLocked, setIsLocked] = useState(false);
-  const [, setIsInitialized] = useState(false);
-  const { appStateVisible } = useAppStateLock();
+  const { appStateVisible, isLocked, unlock } = useAppStateLock();
   const bottomInset = Math.max(insets.bottom, 12);
-
-  useEffect(() => {
-    const checkLockStatus = async () => {
-      try {
-        const locked = await SecureStore.getItemAsync("isLocked");
-        setIsLocked(locked === "true");
-      } catch (error) {
-        console.error("Error checking lock status:", error);
-        setIsLocked(false);
-      } finally {
-        setIsInitialized(true);
-      }
-    };
-
-    checkLockStatus();
-
-    const subscription = AppState.addEventListener("change", async (state) => {
-      // Only check lock status when app becomes active from background
-      if (state === "active") {
-        try {
-          const locked = await SecureStore.getItemAsync("isLocked");
-          setIsLocked(locked === "true");
-        } catch (error) {
-          console.error(
-            "Error checking lock status on app state change:",
-            error
-          );
-        }
-      }
-    });
-
-    return () => subscription.remove();
-  }, []);
-
-  // // Don't render anything until we've checked the initial lock status
-  // if (!isInitialized) {
-  //   return <FullScreenLoader />;
-  // }
 
   if (isLocked) {
     return (
@@ -102,7 +63,7 @@ export default function TabLayout() {
         edges={["top", "bottom", "left", "right"]}
         className="flex-1 bg-primary"
       >
-        <BiometricUnlockOverlay onUnlock={() => setIsLocked(false)} />
+        <BiometricUnlockOverlay onUnlock={() => void unlock()} />
       </SafeAreaView>
     );
   }
@@ -141,10 +102,13 @@ export default function TabLayout() {
               name={tab.name}
               options={{
                 title: tab.title,
-                tabBarIcon: ({ color }) => tab.icon(String(color)),
+                tabBarIcon: ({ color, focused }) =>
+                  tab.icon(String(color), focused),
               }}
             />
           ))}
+          <Tabs.Screen name="home" options={{ href: null }} />
+          <Tabs.Screen name="earn" options={{ href: null }} />
         </Tabs>
       </AuthBoundary>
 

@@ -23,7 +23,7 @@ npm run backend:dev
 npm run backend:openapi
 ```
 
-## API Endpoints (Phase 1 + Phase 2)
+## API Endpoints (Phases 1–4A)
 
 | Method | Path | Auth | Description |
 | :--- | :--- | :--- | :--- |
@@ -47,6 +47,9 @@ npm run backend:openapi
 | `POST` | `/hyperlane/ica-call-preview` | Openfort Bearer | Preview unsigned ICA V3 `callRemote` payload |
 | `GET` | `/transactions` | Openfort Bearer | Paginated confirmed transaction history from MongoDB |
 | `POST` | `/indexer/tick` | `x-indexer-secret` | Idempotent block scan trigger for Google Cloud Scheduler |
+| `POST` | `/ai/chat` | Openfort Bearer | Read + draft-only Ascent AI chat (Gemini 3.1 Flash-Lite + fallback) |
+| `GET` | `/ai/history` | Openfort Bearer | Fetch recent saved AI session messages (30-day TTL) |
+| `DELETE` | `/ai/history` | Openfort Bearer | Clear saved AI session history |
 
 ## Stage 1 Deployment (Google Cloud Run — Portable Docker Image)
 

@@ -15,6 +15,7 @@ import * as Sharing from "expo-sharing";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SuccessScreenProps } from "@/types/interfaces";
+import { setSystemPromptActive } from "@/utils/appLockGuard";
 import { formatAddress } from "@/utils/walletUtils";
 import { copyToClipboard } from "@/utils/utils";
 import GradientButton from "@/components/GradientButton";
@@ -55,15 +56,25 @@ const SuccessScreen: React.FC<SuccessScreenProps> = ({
       });
 
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, {
-          mimeType: "image/png",
-          dialogTitle: "Ascent Transaction Receipt",
-        });
+        setSystemPromptActive(true);
+        try {
+          await Sharing.shareAsync(uri, {
+            mimeType: "image/png",
+            dialogTitle: "Ascent Transaction Receipt",
+          });
+        } finally {
+          setSystemPromptActive(false);
+        }
       } else {
-        await Share.share({
-          url: uri,
-          title: "Ascent Transaction Receipt",
-        });
+        setSystemPromptActive(true);
+        try {
+          await Share.share({
+            url: uri,
+            title: "Ascent Transaction Receipt",
+          });
+        } finally {
+          setSystemPromptActive(false);
+        }
       }
     } catch {
       Alert.alert("Error", "Failed to share receipt. Please try again.");

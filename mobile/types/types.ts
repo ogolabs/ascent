@@ -19,9 +19,9 @@ export type WalletAccount = {
 };
 
 export type TabConfig = {
-  name: "home" | "earn" | "dapps" | "settings";
+  name: "ai" | "dapps" | "settings" | "home" | "earn";
   title: string;
-  icon: (color: string) => React.ReactNode;
+  icon: (color: string, focused?: boolean) => React.ReactNode;
 };
 
 // Token balance data response type

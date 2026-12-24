@@ -27,6 +27,7 @@
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO"
       ],
+      "softwareKeyboardLayoutMode": "resize",
       "package": "com.ascentwallet.app"
     },
     "web": {
@@ -62,7 +63,14 @@
       "expo-web-browser",
       "expo-secure-store",
       "expo-sqlite",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow Ascent to use the microphone for voice commands.",
+          "speechRecognitionPermission": "Allow Ascent to recognize your speech for voice commands."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
