@@ -9,6 +9,10 @@ import {
 } from "../indexer/schemas/transaction.schema";
 import { ContactsController } from "./contacts.controller";
 import { ContactsService } from "./contacts.service";
+import {
+  SavedContact,
+  SavedContactSchema,
+} from "./schemas/saved-contact.schema";
 
 @Module({
   imports: [
@@ -16,6 +20,7 @@ import { ContactsService } from "./contacts.service";
     MongooseModule.forFeature([
       { name: User.name, schema: UserSchema },
       { name: IndexedTransaction.name, schema: IndexedTransactionSchema },
+      { name: SavedContact.name, schema: SavedContactSchema },
     ]),
   ],
   controllers: [ContactsController],

@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Put,
   Req,
   UnauthorizedException,
   UseGuards,
@@ -21,9 +22,11 @@ import {
 } from "@nestjs/swagger";
 import { AuthService } from "./auth.service";
 import {
+  SpendingLimitsDto,
   SyncUserRequestDto,
   UserResponseDto,
   syncUserZodSchema,
+  updateSpendingLimitsZodSchema,
 } from "./dto/auth.dto";
 import {
   OpenfortAuthGuard,
@@ -94,6 +97,31 @@ export class AuthController {
     }
 
     const user = await this.authService.getProfile(req.openfortUser.playerId);
+    return { user };
+  }
+
+  @Put("spending-limits")
+  @ApiOperation({
+    summary: "Update per-transfer and daily USD spending limits",
+  })
+  @ApiOkResponse({ type: UserResponseDto })
+  async updateSpendingLimits(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: SpendingLimitsDto
+  ): Promise<UserResponseDto> {
+    if (!req.openfortUser) {
+      throw new UnauthorizedException("User session not verified.");
+    }
+    const parsed = updateSpendingLimitsZodSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(
+        parsed.error.issues.map((i) => i.message).join(", ")
+      );
+    }
+    const user = await this.authService.updateSpendingLimits(
+      req.openfortUser.playerId,
+      parsed.data
+    );
     return { user };
   }
 }

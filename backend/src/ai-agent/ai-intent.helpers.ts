@@ -129,7 +129,30 @@ export function matchLocalIntent(message: string): LocalIntentMatch {
     };
   }
 
-  // Transfer draft: "send 5 tUSDC to @alex" or "pay $10 to 0x..."
+  // Save contact nickname: "save @alex as mom" or "save 0x... as rent"
+  const saveContactMatch = trimmed.match(
+    /^(?:save|add|remember)\s+(@?[a-zA-Z0-9._@-]+)\s+as\s+([a-zA-Z0-9][a-zA-Z0-9 _'-]{1,30})$/i
+  );
+  if (saveContactMatch) {
+    return {
+      kind: "tool",
+      name: "saveContactNickname",
+      args: {
+        recipient: saveContactMatch[1].replace(/[.,!?]+$/, ""),
+        nickname: saveContactMatch[2].replace(/[.,!?]+$/, "").trim(),
+      },
+    };
+  }
+
+  if (
+    lower.includes("saved contacts") ||
+    lower.includes("my contacts") ||
+    lower === "contacts"
+  ) {
+    return { kind: "tool", name: "listSavedContacts", args: {} };
+  }
+
+  // Transfer draft: "send 5 tUSDC to @alex" or "pay $10 to mom"
   const sendMatch = trimmed.match(
     /(?:send|pay|transfer)\s+\$?(\d+(?:\.\d{1,6})?)\s*([a-zA-Z]{3,6})?\s+to\s+(@?[a-zA-Z0-9._@-]+)/i
   );
@@ -151,9 +174,9 @@ export function matchLocalIntent(message: string): LocalIntentMatch {
     };
   }
 
-  // Recipient-first natural transfer: "pay @alex 10" or "send @alex 5 tUSDC"
+  // Recipient-first natural transfer: "pay @alex 10" or "pay mom 10"
   const recipientFirstMatch = trimmed.match(
-    /(?:send|pay|transfer)\s+(@[a-zA-Z0-9._-]+|0x[a-fA-F0-9]{40})\s+\$?(\d+(?:\.\d{1,6})?)(?:\s+([a-zA-Z]{3,6}))?/i
+    /(?:send|pay|transfer)\s+(@?[a-zA-Z0-9._-]+|0x[a-fA-F0-9]{40})\s+\$?(\d+(?:\.\d{1,6})?)(?:\s+([a-zA-Z]{3,6}))?/i
   );
   if (recipientFirstMatch) {
     const recipient = recipientFirstMatch[1].replace(/[.,!?]+$/, "");
@@ -225,6 +248,10 @@ export function matchLocalIntent(message: string): LocalIntentMatch {
   }
 
   if (
+    lower.includes("impact") ||
+    lower.includes("donate") ||
+    lower.includes("donation") ||
+    lower.includes("public goods") ||
     lower.includes("giving") ||
     lower.includes("charity") ||
     lower.includes("2.5%") ||
@@ -266,6 +293,6 @@ export function matchLocalIntent(message: string): LocalIntentMatch {
   return {
     kind: "reply",
     reply:
-      "I can help check your balance, draft a zero-gas transfer (e.g. \"Send 5 tUSDC to @alex\"), view recent activity, quote a Hyperlane bridge, or calculate 2.5% annual giving.",
+      "I can help check your balance, draft a zero-gas transfer (e.g. \"Send 5 tUSDC to @alex\"), view recent activity, quote a Hyperlane bridge, or calculate a 2.5% on-chain impact contribution.",
   };
 }

@@ -6,6 +6,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Param,
   Post,
   Query,
   Req,
@@ -27,7 +28,10 @@ import {
   AiChatRequestDto,
   AiChatResponseDto,
   AiHistoryResponseDto,
+  AiSessionsListResponseDto,
+  SaveSessionReceiptRequestDto,
   aiChatRequestZodSchema,
+  saveSessionReceiptZodSchema,
 } from "./dto/ai-agent.dto";
 
 @ApiTags("AI Agent")
@@ -60,6 +64,53 @@ export class AiAgentController {
     }
 
     return this.aiAgentService.chat(req.openfortUser.playerId, parsed.data);
+  }
+
+  @Get("sessions")
+  @ApiOperation({ summary: "List past AI chat sessions for the current user" })
+  @ApiOkResponse({ type: AiSessionsListResponseDto })
+  async listSessions(
+    @Req() req: AuthenticatedRequest,
+    @Query("limit") limit?: string
+  ): Promise<AiSessionsListResponseDto> {
+    if (!req.openfortUser) {
+      throw new UnauthorizedException("User session not verified.");
+    }
+    return this.aiAgentService.listSessions(
+      req.openfortUser.playerId,
+      limit ? Number(limit) : 20
+    );
+  }
+
+  @Post("sessions/:sessionId/receipt")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Persist a completed transfer receipt on a chat session and close the session",
+  })
+  async recordSessionReceipt(
+    @Req() req: AuthenticatedRequest,
+    @Param("sessionId") sessionId: string,
+    @Body() body: SaveSessionReceiptRequestDto
+  ) {
+    if (!req.openfortUser) {
+      throw new UnauthorizedException("User session not verified.");
+    }
+    const cleanSessionId = sessionId.trim();
+    if (!cleanSessionId || cleanSessionId.length > 64) {
+      throw new BadRequestException("Invalid sessionId.");
+    }
+    const parsed = saveSessionReceiptZodSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(
+        parsed.error.issues.map((i) => i.message).join(", ")
+      );
+    }
+    return this.aiAgentService.recordSessionReceipt(
+      req.openfortUser.playerId,
+      cleanSessionId,
+      parsed.data
+    );
   }
 
   @Get("history")

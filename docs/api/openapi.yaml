@@ -88,6 +88,28 @@ paths:
       summary: Get current authenticated user profile
       tags:
         - Auth
+  /auth/spending-limits:
+    put:
+      operationId: AuthController_updateSpendingLimits
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpendingLimitsDto'
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponseDto'
+      security:
+        - openfort-bearer: []
+      summary: Update per-transfer and daily USD spending limits
+      tags:
+        - Auth
   /users/handle:
     post:
       operationId: ContactsController_reserveHandle
@@ -114,6 +136,61 @@ paths:
       summary: Reserve or update the authenticated user's unique @handle
       tags:
         - Contacts
+  /contacts:
+    get:
+      operationId: ContactsController_listSavedContacts
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedContactsResponseDto'
+      security:
+        - openfort-bearer: []
+      summary: List saved contact nicknames for the current user
+      tags:
+        - Contacts
+  /contacts/save:
+    post:
+      operationId: ContactsController_saveContact
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveContactRequestDto'
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedContactDto'
+      security:
+        - openfort-bearer: []
+      summary: Save or update a friendly nickname for a recipient wallet
+      tags:
+        - Contacts
+  /contacts/{nickname}:
+    delete:
+      operationId: ContactsController_deleteSavedContact
+      parameters:
+        - name: nickname
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+      security:
+        - openfort-bearer: []
+      summary: Delete a saved contact nickname
+      tags:
+        - Contacts
   /contacts/resolve:
     get:
       operationId: ContactsController_resolveContact
@@ -127,7 +204,7 @@ paths:
                 $ref: '#/components/schemas/ResolveContactResponseDto'
       security:
         - openfort-bearer: []
-      summary: Resolve an @handle, exact email, or EVM address to a recipient wallet
+      summary: Resolve a saved nickname, @handle, exact email, or EVM address to a recipient wallet
       tags:
         - Contacts
   /contacts/recent:
@@ -412,6 +489,50 @@ paths:
       summary: Send a voice transcript or text prompt to Ascent AI (read + draft only)
       tags:
         - AI Agent
+  /ai/sessions:
+    get:
+      operationId: AiAgentController_listSessions
+      parameters:
+        - name: limit
+          required: true
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiSessionsListResponseDto'
+      security:
+        - openfort-bearer: []
+      summary: List past AI chat sessions for the current user
+      tags:
+        - AI Agent
+  /ai/sessions/{sessionId}/receipt:
+    post:
+      operationId: AiAgentController_recordSessionReceipt
+      parameters:
+        - name: sessionId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveSessionReceiptRequestDto'
+      responses:
+        '200':
+          description: ''
+      security:
+        - openfort-bearer: []
+      summary: Persist a completed transfer receipt on a chat session and close the session
+      tags:
+        - AI Agent
   /ai/history:
     get:
       operationId: AiAgentController_getHistory
@@ -550,6 +671,17 @@ components:
       required:
         - walletAddress
         - chainId
+    SpendingLimitsDto:
+      type: object
+      properties:
+        perTxUsd:
+          type: object
+          example: 50
+          nullable: true
+        dailyUsd:
+          type: object
+          example: 250
+          nullable: true
     UserProfileDto:
       type: object
       properties:
@@ -586,6 +718,8 @@ components:
           enum:
             - 52014
             - 5201420
+        spendingLimits:
+          $ref: '#/components/schemas/SpendingLimitsDto'
         lastLoginAt:
           type: string
           example: '2026-12-24T08:00:00.000Z'
@@ -623,6 +757,51 @@ components:
       required:
         - handle
         - walletAddress
+    SavedContactDto:
+      type: object
+      properties:
+        nickname:
+          type: string
+          example: Mom
+        walletAddress:
+          type: string
+          example: '0x71c7656ec7ab88b098defb751b7401b5f6d8976f'
+        handle:
+          type: string
+          example: amina_yusuf
+        email:
+          type: string
+          example: amina@example.com
+        updatedAt:
+          type: string
+          example: '2026-12-24T12:00:00.000Z'
+      required:
+        - nickname
+        - walletAddress
+        - updatedAt
+    SavedContactsResponseDto:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SavedContactDto'
+      required:
+        - items
+    SaveContactRequestDto:
+      type: object
+      properties:
+        nickname:
+          type: string
+          example: Mom
+          description: Friendly saved nickname
+        recipient:
+          type: string
+          example: '@amina_yusuf'
+          description: '@handle, email, or 0x wallet address'
+      required:
+        - nickname
+        - recipient
     ResolveContactResponseDto:
       type: object
       properties:
@@ -635,6 +814,9 @@ components:
         handle:
           type: string
           example: amina
+        nickname:
+          type: string
+          example: Mom
         name:
           type: string
           example: Amina Yusuf
@@ -655,6 +837,9 @@ components:
         handle:
           type: string
           example: amina
+        nickname:
+          type: string
+          example: Mom
         name:
           type: string
           example: Amina Yusuf
@@ -875,12 +1060,90 @@ components:
           description: >-
             True when the chat session has reached its turn limit and the user should start a new
             chat.
+        endedReason:
+          type: string
+          enum:
+            - transaction_completed
+            - chat_too_long
       required:
         - sessionId
         - mode
         - model
         - reply
         - requiresUserConfirmation
+    AiSessionSummaryDto:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          example: default
+        preview:
+          type: string
+          example: Send 5 tUSDC to @alex
+        messageCount:
+          type: number
+          example: 4
+        endedReason:
+          type: string
+          enum:
+            - transaction_completed
+            - chat_too_long
+        updatedAt:
+          type: string
+          example: '2026-12-24T12:00:00.000Z'
+      required:
+        - sessionId
+        - preview
+        - messageCount
+        - updatedAt
+    AiSessionsListResponseDto:
+      type: object
+      properties:
+        sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AiSessionSummaryDto'
+      required:
+        - sessions
+    SaveSessionReceiptRequestDto:
+      type: object
+      properties:
+        amount:
+          type: string
+          example: '5'
+        recipientReceives:
+          type: string
+          example: '5.00'
+        serviceFee:
+          type: string
+          example: '0.50'
+        totalUserDebit:
+          type: string
+          example: '5.50'
+        feeInclusive:
+          type: boolean
+          example: false
+        tokenSymbol:
+          type: string
+          example: tUSDC
+        recipientAddress:
+          type: string
+          example: '0x71c7656ec7ab88b098defb751b7401b5f6d8976f'
+        recipientLabel:
+          type: string
+          example: '@alex'
+        txHash:
+          type: string
+          example: '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+      required:
+        - amount
+        - recipientReceives
+        - serviceFee
+        - totalUserDebit
+        - feeInclusive
+        - tokenSymbol
+        - recipientAddress
+        - txHash
     AiHistoryResponseDto:
       type: object
       properties:
@@ -898,6 +1161,11 @@ components:
           description: >-
             True when the chat session has reached its turn limit and the user should start a new
             chat.
+        endedReason:
+          type: string
+          enum:
+            - transaction_completed
+            - chat_too_long
       required:
         - sessionId
         - messages

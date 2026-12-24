@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import type { Model } from "mongoose";
@@ -16,7 +17,12 @@ import {
   normalizeHandle,
   type RecentRecipientDto,
   type ResolveContactResponseDto,
+  type SavedContactDto,
 } from "./dto/contacts.dto";
+import {
+  SavedContact,
+  type SavedContactDocument,
+} from "./schemas/saved-contact.schema";
 
 const EVM_ADDRESS_REGEX = /^0x[a-fA-F0-9]{40}$/;
 const HANDLE_REGEX = /^[a-z0-9_]{3,24}$/;
@@ -28,7 +34,10 @@ export class ContactsService {
     @InjectModel(User.name) private readonly userModel: Model<UserDocument>,
     @InjectModel(IndexedTransaction.name)
     private readonly txModel: Model<IndexedTransactionDocument>,
-    private readonly authService: AuthService
+    private readonly authService: AuthService,
+    @Optional()
+    @InjectModel(SavedContact.name)
+    private readonly savedContactModel?: Model<SavedContactDocument>
   ) {}
 
   async reserveHandle(
@@ -65,7 +74,10 @@ export class ContactsService {
     };
   }
 
-  async resolveContact(rawQuery: string): Promise<ResolveContactResponseDto> {
+  async resolveContact(
+    rawQuery: string,
+    playerId?: string
+  ): Promise<ResolveContactResponseDto> {
     const query = rawQuery.trim();
     if (!query) {
       throw new BadRequestException("Search query is required.");
@@ -118,6 +130,27 @@ export class ContactsService {
       };
     }
 
+    // Check user-saved contact nickname first (e.g. "Mom")
+    if (playerId && this.savedContactModel) {
+      const nicknameNormalized = query.toLowerCase();
+      const saved = await this.savedContactModel
+        .findOne({ playerId, nicknameNormalized })
+        .lean<SavedContact>()
+        .exec()
+        .catch(() => null);
+
+      if (saved) {
+        return {
+          found: true,
+          walletAddress: saved.walletAddress,
+          handle: saved.handle,
+          nickname: saved.nickname,
+          name: saved.nickname,
+          isExternal: !saved.handle,
+        };
+      }
+    }
+
     const handle = normalizeHandle(query);
     if (!HANDLE_REGEX.test(handle)) {
       return { found: false };
@@ -143,11 +176,112 @@ export class ContactsService {
     };
   }
 
+  async saveContact(
+    playerId: string,
+    params: { nickname: string; recipient: string }
+  ): Promise<SavedContactDto> {
+    if (!this.savedContactModel) {
+      throw new NotFoundException("Saved contacts storage is unavailable.");
+    }
+
+    const resolved = await this.resolveContact(params.recipient);
+    if (!resolved.found || !resolved.walletAddress) {
+      throw new BadRequestException(
+        `Couldn't find a wallet matching "${params.recipient}".`
+      );
+    }
+
+    const cleanNickname = params.nickname.trim();
+    const nicknameNormalized = cleanNickname.toLowerCase();
+    const emailCandidate = EMAIL_REGEX.test(params.recipient.trim())
+      ? params.recipient.trim().toLowerCase()
+      : undefined;
+
+    const updated = await this.savedContactModel
+      .findOneAndUpdate(
+        { playerId, nicknameNormalized },
+        {
+          $set: {
+            nickname: cleanNickname,
+            nicknameNormalized,
+            walletAddress: resolved.walletAddress.toLowerCase(),
+            ...(resolved.handle ? { handle: resolved.handle } : {}),
+            ...(emailCandidate ? { email: emailCandidate } : {}),
+          },
+        },
+        { upsert: true, new: true, runValidators: true }
+      )
+      .lean<SavedContact>()
+      .exec();
+
+    const doc = updated ?? {
+      nickname: cleanNickname,
+      walletAddress: resolved.walletAddress.toLowerCase(),
+      handle: resolved.handle,
+      email: emailCandidate,
+      updatedAt: new Date(),
+    };
+
+    return {
+      nickname: doc.nickname,
+      walletAddress: doc.walletAddress,
+      ...(doc.handle ? { handle: doc.handle } : {}),
+      ...(doc.email ? { email: doc.email } : {}),
+      updatedAt:
+        doc.updatedAt instanceof Date
+          ? doc.updatedAt.toISOString()
+          : new Date().toISOString(),
+    };
+  }
+
+  async listSavedContacts(
+    playerId: string
+  ): Promise<{ items: SavedContactDto[] }> {
+    if (!this.savedContactModel) {
+      return { items: [] };
+    }
+
+    const docs = await this.savedContactModel
+      .find({ playerId })
+      .sort({ nicknameNormalized: 1 })
+      .lean<SavedContact[]>()
+      .exec();
+
+    return {
+      items: docs.map((doc) => ({
+        nickname: doc.nickname,
+        walletAddress: doc.walletAddress,
+        ...(doc.handle ? { handle: doc.handle } : {}),
+        ...(doc.email ? { email: doc.email } : {}),
+        updatedAt:
+          doc.updatedAt instanceof Date
+            ? doc.updatedAt.toISOString()
+            : new Date().toISOString(),
+      })),
+    };
+  }
+
+  async deleteSavedContact(
+    playerId: string,
+    nickname: string
+  ): Promise<{ deleted: true }> {
+    if (!this.savedContactModel) {
+      return { deleted: true };
+    }
+    const nicknameNormalized = nickname.trim().toLowerCase();
+    await this.savedContactModel
+      .deleteOne({ playerId, nicknameNormalized })
+      .exec();
+    return { deleted: true };
+  }
+
   async getRecentRecipients(
     playerId: string,
     limit = 10
   ): Promise<{ items: RecentRecipientDto[] }> {
-    const profile = await this.authService.getProfile(playerId).catch(() => null);
+    const profile = await this.authService
+      .getProfile(playerId)
+      .catch(() => null);
     if (!profile) {
       return { items: [] };
     }

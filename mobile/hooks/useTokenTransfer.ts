@@ -10,6 +10,7 @@ import {
   broadcastSignedPair,
   fetchFeeConfig,
   requestGasSponsorship,
+  type UserProfileData,
 } from "@/services/walletApi";
 import type { FeeBreakdown, Token, TransferResult } from "@/types/interfaces";
 import { setSystemPromptActive } from "@/utils/appLockGuard";
@@ -282,6 +283,28 @@ export const useTokenTransfer = () => {
         });
         setError(msg);
         return { success: false, error: msg };
+      }
+
+      if (selectedToken.symbol !== "ETN" && wallet?.address) {
+        const cachedProfile = queryClient.getQueryData<UserProfileData | null>([
+          "userProfile",
+          wallet.address,
+        ]);
+        const perTxLimit = cachedProfile?.spendingLimits?.perTxUsd;
+        if (typeof perTxLimit === "number" && perTxLimit > 0) {
+          const computedCheck = computeStablecoinFee({
+            amountInput: amount,
+            tokenDecimals: selectedToken.decimals,
+            feeConfig,
+            feeInclusive,
+          });
+          const debitUsd = Number(computedCheck.totalUserDebitFormatted);
+          if (Number.isFinite(debitUsd) && debitUsd > perTxLimit) {
+            const msg = `This transfer exceeds your per-transfer limit of $${perTxLimit.toFixed(2)}. Update your limit in Settings to continue.`;
+            setError(msg);
+            return { success: false, error: msg };
+          }
+        }
       }
 
       const approved = await confirmBiometricsIfAvailable();

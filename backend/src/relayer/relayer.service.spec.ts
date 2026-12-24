@@ -1,6 +1,7 @@
 import { BadRequestException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { Model } from "mongoose";
+import type { UserDocument } from "../auth/schemas/user.schema";
 import type { ElectroneumService } from "../blockchain/electroneum.service";
 import type { CacheService } from "../cache/cache.service";
 import { calculateServiceFee } from "./fee-calculator";
@@ -47,7 +48,11 @@ describe("calculateServiceFee", () => {
 });
 
 describe("RelayerService atomic idempotency", () => {
-  function buildService(erc20Balance: bigint, nativeBalance = 0n) {
+  function buildService(
+    erc20Balance: bigint,
+    nativeBalance = 0n,
+    spendingLimits?: { perTxUsd?: number | null; dailyUsd?: number | null }
+  ) {
     const records = new Map<string, Record<string, unknown>>();
     const callSponsorGas = jest.fn().mockResolvedValue("0xdrip123");
 
@@ -112,6 +117,18 @@ describe("RelayerService atomic idempotency", () => {
       setJson: jest.fn().mockResolvedValue(undefined),
     } as unknown as CacheService;
 
+    const userModel = spendingLimits
+      ? {
+          findOne: jest.fn().mockReturnValue({
+            select: () => ({
+              lean: () => ({
+                exec: jest.fn().mockResolvedValue({ spendingLimits }),
+              }),
+            }),
+          }),
+        }
+      : undefined;
+
     return {
       service: new RelayerService(
         configService,
@@ -119,7 +136,8 @@ describe("RelayerService atomic idempotency", () => {
         cacheService,
         feeConfigModel,
         sponsorshipModel,
-        relayerWalletModel
+        relayerWalletModel,
+        userModel as unknown as Model<UserDocument>
       ),
       callSponsorGas,
     };
@@ -203,5 +221,23 @@ describe("RelayerService atomic idempotency", () => {
     );
     expect(res.status).toBe("dripped");
     expect(res.gasDripWei).toBe(expectedDeficit.toString());
+  });
+
+  it("rejects sponsorGas when total debit exceeds user perTxUsd spending limit", async () => {
+    const { service, callSponsorGas } = buildService(50_000_000n, 0n, {
+      perTxUsd: 5,
+    });
+
+    await expect(
+      service.sponsorGas({
+        playerId: "usr_1",
+        intentId: "limit-exceeded-001",
+        userWallet: "0x71C7656EC7ab88b098defB751B7401B5f6d8976F",
+        tokenAddress: "0x3187deAd7A2Bd6770F5Fe81495D1B715926AAe6e",
+        amountBaseUnits: "10000000",
+        feeInclusive: false,
+      })
+    ).rejects.toThrow(BadRequestException);
+    expect(callSponsorGas).not.toHaveBeenCalled();
   });
 });

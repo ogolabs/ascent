@@ -3,11 +3,14 @@ import { HydratedDocument, Schema as MongooseSchema } from "mongoose";
 
 export type AiSessionDocument = HydratedDocument<AiSession>;
 
+export type AiSessionEndedReason = "transaction_completed" | "chat_too_long";
+
 export interface AiChatMessageRecord {
   role: "user" | "assistant";
   text: string;
   cardType?: string;
   card?: Record<string, unknown>;
+  receipt?: Record<string, unknown>;
   createdAt: Date;
 }
 
@@ -28,6 +31,7 @@ export class AiSession {
         text: { type: String, required: true },
         cardType: { type: String, required: false },
         card: { type: MongooseSchema.Types.Mixed, required: false },
+        receipt: { type: MongooseSchema.Types.Mixed, required: false },
         createdAt: { type: Date, required: true },
       },
     ],
@@ -36,11 +40,21 @@ export class AiSession {
   messages: AiChatMessageRecord[];
 
   @Prop({
+    type: String,
+    enum: ["transaction_completed", "chat_too_long"],
+    required: false,
+  })
+  endedReason?: AiSessionEndedReason;
+
+  @Prop({
     type: Date,
     required: true,
     default: () => new Date(Date.now() + THIRTY_DAYS_MS),
   })
   expiresAt: Date;
+
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 export const AiSessionSchema = SchemaFactory.createForClass(AiSession);

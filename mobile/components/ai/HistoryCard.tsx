@@ -71,7 +71,7 @@ export const HistoryCard: React.FC<HistoryCardProps> = ({
               <Text className="text-grey-100 text-[11px] font-i_regular_400">
                 {isServiceFee
                   ? "Ascent Service Fee"
-                  : formatAddress(item.counterparty)}
+                  : (item.counterpartyLabel ?? formatAddress(item.counterparty))}
               </Text>
             </View>
             <Text

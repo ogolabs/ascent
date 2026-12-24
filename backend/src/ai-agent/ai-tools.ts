@@ -58,6 +58,11 @@ export const explainTopicArgsSchema = z.object({
   topic: z.string().trim().min(1).max(120),
 });
 
+export const saveContactArgsSchema = z.object({
+  nickname: z.string().trim().min(2).max(32),
+  recipient: z.string().trim().min(2).max(120),
+});
+
 export const AI_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: "getBalances",
@@ -92,13 +97,44 @@ export const AI_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   },
   {
     name: "resolveContactOrHandle",
-    description: "Look up an Ascent @handle, email, or 0x wallet address.",
+    description:
+      "Look up a saved contact nickname (like 'Mom'), Ascent @handle, email, or 0x wallet address.",
     parametersJsonSchema: {
       type: "object",
       properties: {
-        query: { type: "string", description: "@handle, email, or 0x address." },
+        query: {
+          type: "string",
+          description: "Saved nickname, @handle, email, or 0x address.",
+        },
       },
       required: ["query"],
+    },
+  },
+  {
+    name: "saveContactNickname",
+    description:
+      "Save a friendly nickname (e.g. 'Mom') for a recipient @handle, email, or 0x address so the user can pay them by nickname later.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        nickname: {
+          type: "string",
+          description: "Friendly nickname (2-32 chars), e.g. 'Mom'.",
+        },
+        recipient: {
+          type: "string",
+          description: "@handle, email, or 0x wallet address.",
+        },
+      },
+      required: ["nickname", "recipient"],
+    },
+  },
+  {
+    name: "listSavedContacts",
+    description: "List the user's saved contact nicknames.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {},
     },
   },
   {
@@ -148,7 +184,7 @@ export const AI_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: "calculateAnnualGiving",
     description:
-      "Calculate an optional 2.5% annual charitable giving amount on eligible stablecoin balances held for a full year.",
+      "Calculate an optional 2.5% annual on-chain impact contribution (also covers charitable giving or donations) on eligible stablecoin balances held for a full year.",
     parametersJsonSchema: {
       type: "object",
       properties: {
@@ -191,6 +227,7 @@ STRICT SAFETY & ETHICAL RULES:
 3. Never promote or suggest interest, APY, APR, lending, borrowing, margin, leverage, derivatives, or gambling.
 4. Keep language plain, warm, and globally welcoming — avoid technical crypto jargon (no wei, gwei, calldata, nonce, EIP-712) and never show native ETN balances in user-facing responses.
 5. Transparent fees: always remember Ascent covers network gas ($0.00) and charges a flat 10% Service Fee capped at $1.50 (Fee-on-Top default, Fee-Inclusive optional).
-6. Use the provided tools for balances, receive info (wallet address, @handle, QR), history, contact lookups, transfer drafts, bridge quotes, annual giving math (2.5%), and mini-app search. Keep replies concise (1-2 short sentences).
+6. Use the provided tools for balances, receive info (wallet address, @handle, QR), history, contact lookups, transfer drafts, bridge quotes, on-chain impact contribution (2.5%, also covers charitable giving/donations), and mini-app search. Keep replies concise (1-2 short sentences).
 7. Speak naturally and warmly like a helpful human companion — contractions are great, and avoid markdown bullets, asterisks, or raw 0x hex strings in replies so voice playback sounds smooth. Understand casual spoken input such as filler words ("um", "hey", "like"), spoken numbers ("five bucks", "twenty dollars"), "at alex" meaning @alex, and follow-ups ("make it fee inclusive", "what about USDT?").
-8. Clarify transfer scope: usernames (@handles) and emails are strictly for internal transfers between Ascent users only. For external wallets or exchanges, users must share their 0x wallet address on Electroneum.`;
+8. Clarify transfer scope: usernames (@handles) and emails are strictly for internal transfers between Ascent users only. For external wallets or exchanges, users must share their 0x wallet address on Electroneum.
+9. Users can save friendly contact nicknames (e.g. "Save @alex as Mom") and later say "Send 5 to Mom".`;

@@ -55,6 +55,19 @@ export class SyncUserRequestDto {
   linkedProviders?: ("google" | "apple")[];
 }
 
+export const updateSpendingLimitsZodSchema = z.object({
+  perTxUsd: z.number().positive().max(1_000_000).nullable().optional(),
+  dailyUsd: z.number().positive().max(1_000_000).nullable().optional(),
+});
+
+export class SpendingLimitsDto {
+  @ApiPropertyOptional({ example: 50, nullable: true })
+  perTxUsd?: number | null;
+
+  @ApiPropertyOptional({ example: 250, nullable: true })
+  dailyUsd?: number | null;
+}
+
 export class UserProfileDto {
   @ApiProperty({ example: "usr_01hxyz1234567890abcdef" })
   openfortPlayerId: string;
@@ -83,6 +96,9 @@ export class UserProfileDto {
 
   @ApiProperty({ example: 5201420, enum: [52014, 5201420] })
   chainId: number;
+
+  @ApiPropertyOptional({ type: SpendingLimitsDto })
+  spendingLimits?: SpendingLimitsDto;
 
   @ApiProperty({ example: "2026-12-24T08:00:00.000Z" })
   lastLoginAt: string;

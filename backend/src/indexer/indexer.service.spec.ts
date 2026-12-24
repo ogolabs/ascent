@@ -1,8 +1,10 @@
 import { ConfigService } from "@nestjs/config";
 import type { Model } from "mongoose";
 import type { AuthService } from "../auth/auth.service";
+import type { UserDocument } from "../auth/schemas/user.schema";
 import type { ElectroneumService } from "../blockchain/electroneum.service";
 import type { CacheService } from "../cache/cache.service";
+import type { SavedContactDocument } from "../contacts/schemas/saved-contact.schema";
 import { IndexerService } from "./indexer.service";
 import type { IndexedTransactionDocument } from "./schemas/transaction.schema";
 
@@ -148,5 +150,78 @@ describe("IndexerService", () => {
     const res = await service.getUserTransactions("usr_1", 10, 0);
     expect(res.items[0].isServiceFee).toBe(true);
     expect(res.items[1].isServiceFee).toBe(false);
+  });
+
+  it("enriches counterpartyLabel with saved nickname prioritized over @handle", async () => {
+    const counterparty = "0x71c7656ec7ab88b098defb751b7401b5f6d8976f";
+    const rows = [
+      {
+        txHash: "0x3",
+        logIndex: 0,
+        blockNumber: 120,
+        kind: "erc20_transfer",
+        tokenAddress: "0x40f108f252ee156Af27F91907087A32cB90ECB53",
+        from: "0x9c10728045b739603940a1996564934c283cd104",
+        to: counterparty,
+        amountBaseUnits: "5000000",
+        chainId: 5201420,
+        timestamp: new Date(),
+      },
+    ];
+
+    const txModel = {
+      find: jest.fn().mockReturnValue({
+        sort: () => ({
+          skip: () => ({
+            limit: () => ({
+              lean: () => ({
+                exec: jest.fn().mockResolvedValue(rows),
+              }),
+            }),
+          }),
+        }),
+      }),
+    } as unknown as Model<IndexedTransactionDocument>;
+
+    const userModel = {
+      find: jest.fn().mockReturnValue({
+        select: () => ({
+          lean: () => ({
+            exec: jest.fn().mockResolvedValue([
+              { walletAddress: counterparty, handle: "amina_yusuf" },
+            ]),
+          }),
+        }),
+      }),
+    };
+
+    const savedContactModel = {
+      find: jest.fn().mockReturnValue({
+        select: () => ({
+          lean: () => ({
+            exec: jest.fn().mockResolvedValue([
+              { walletAddress: counterparty, nickname: "Mom" },
+            ]),
+          }),
+        }),
+      }),
+    };
+
+    const service = new IndexerService(
+      { get: () => undefined } as unknown as ConfigService,
+      {} as unknown as ElectroneumService,
+      {
+        getProfile: jest.fn().mockResolvedValue({
+          walletAddress: "0x9c10728045b739603940a1996564934c283cd104",
+        }),
+      } as unknown as AuthService,
+      buildCacheMock(),
+      txModel,
+      userModel as unknown as Model<UserDocument>,
+      savedContactModel as unknown as Model<SavedContactDocument>
+    );
+
+    const res = await service.getUserTransactions("usr_1", 10, 0);
+    expect(res.items[0].counterpartyLabel).toBe("Mom");
   });
 });

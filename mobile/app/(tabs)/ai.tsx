@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   FlatList,
   Image,
@@ -26,6 +27,7 @@ import { BridgeQuoteCard } from "@/components/ai/BridgeQuoteCard";
 import { GoalCard } from "@/components/ai/GoalCard";
 import { HistoryCard } from "@/components/ai/HistoryCard";
 import { MiniAppCard } from "@/components/ai/MiniAppCard";
+import { PastChatsModal } from "@/components/ai/PastChatsModal";
 import { ReceiptCard, type InlineReceiptData } from "@/components/ai/ReceiptCard";
 import { ReceiveCard } from "@/components/ai/ReceiveCard";
 import { TransferConfirmCard } from "@/components/ai/TransferConfirmCard";
@@ -35,6 +37,7 @@ import { useVoiceAssistant } from "@/hooks/useVoiceAssistant";
 import SendTokensModal from "@/modals/SendTokensModal/SendTokensModal";
 import {
   fetchAiHistory,
+  saveAiSessionReceipt,
   sendAiChatMessage,
   type AiInlineCardData,
 } from "@/services/aiApi";
@@ -54,6 +57,7 @@ interface AiStreamCacheState {
   sessionId: string;
   messages: StreamMessage[];
   endedReason: ChatEndedReason | null;
+  hydrated?: boolean;
 }
 
 function createSessionId(): string {
@@ -99,10 +103,14 @@ export default function AiCommandScreen() {
 
   const [inputText, setInputText] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [isHydrating, setIsHydrating] = useState<boolean>(
+    () => !queryClient.getQueryData<AiStreamCacheState>(cacheKey)?.hydrated
+  );
   const [balanceVisible, setBalanceVisible] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [showSendModal, setShowSendModal] = useState(false);
   const [showQRScanner, setShowQRScanner] = useState(false);
+  const [showPastChats, setShowPastChats] = useState(false);
   const [scannedRecipient, setScannedRecipient] = useState("");
 
   const listRef = useRef<FlatList<StreamMessage>>(null);
@@ -141,81 +149,148 @@ export default function AiCommandScreen() {
 
   useEffect(() => {
     const keyId = cacheKey[1];
-    const cached = queryClient.getQueryData<AiStreamCacheState>(cacheKey);
-    if (cached && (cached.messages.length > 0 || cached.endedReason !== null)) {
-      hasHydratedKeyRef.current = keyId;
+    if (!walletAddress) {
       return;
     }
-    if (hasHydratedKeyRef.current === keyId) {
-      return;
-    }
-    hasHydratedKeyRef.current = keyId;
 
     let cancelled = false;
     void (async () => {
-      const storageKey = getSessionStorageKey(keyId);
-      const savedSessionId =
-        (await SecureStore.getItemAsync(storageKey).catch(() => null)) ||
-        "default";
-      const accessToken = await getAccessToken();
-      if (!accessToken) {
+      const cached = queryClient.getQueryData<AiStreamCacheState>(cacheKey);
+      if (cached?.hydrated) {
+        hasHydratedKeyRef.current = keyId;
         if (!cancelled) {
-          setStreamState((prev) => ({ ...prev, sessionId: savedSessionId }));
+          setStreamState(cached);
+          setIsHydrating(false);
         }
         return;
       }
-
-      const history = await fetchAiHistory(accessToken, savedSessionId);
-      if (cancelled) return;
-
-      const existing = queryClient.getQueryData<AiStreamCacheState>(cacheKey);
-      if (
-        existing &&
-        (existing.messages.length > 0 || existing.endedReason !== null)
-      ) {
+      if (hasHydratedKeyRef.current === keyId) {
         return;
       }
+      hasHydratedKeyRef.current = keyId;
 
-      const hydrated: StreamMessage[] = history.messages.map((item, idx) => ({
-        id: `hist-${idx}-${item.createdAt}`,
-        role: item.role,
-        text: item.text,
-        ...(item.card ? { card: item.card } : {}),
-      }));
-      const nextState: AiStreamCacheState = {
-        sessionId: savedSessionId,
-        messages: hydrated,
-        endedReason:
-          history.sessionLimitReached || hydrated.length >= MAX_SESSION_MESSAGES
-            ? "chat_too_long"
-            : null,
-      };
-      queryClient.setQueryData<AiStreamCacheState>(cacheKey, nextState);
-      setStreamState(nextState);
-      if (hydrated.length > 0) {
-        scrollToEnd();
+      try {
+        const storageKey = getSessionStorageKey(keyId);
+        const savedSessionId =
+          (await SecureStore.getItemAsync(storageKey).catch(() => null)) ||
+          "default";
+        const accessToken = await getAccessToken();
+        if (!accessToken) {
+          if (!cancelled) {
+            setStreamState((prev) => ({
+              ...prev,
+              sessionId: savedSessionId,
+              hydrated: true,
+            }));
+          }
+          return;
+        }
+
+        const history = await fetchAiHistory(accessToken, savedSessionId);
+        if (cancelled) return;
+
+        const existing = queryClient.getQueryData<AiStreamCacheState>(cacheKey);
+        if (
+          existing &&
+          (existing.messages.length > 0 || existing.endedReason !== null)
+        ) {
+          return;
+        }
+
+        const hydrated: StreamMessage[] = history.messages.map((item, idx) => ({
+          id: `hist-${idx}-${item.createdAt}`,
+          role: item.role,
+          text: item.text,
+          ...(item.card ? { card: item.card } : {}),
+          ...(item.receipt ? { receipt: item.receipt } : {}),
+        }));
+        const nextState: AiStreamCacheState = {
+          sessionId: savedSessionId,
+          messages: hydrated,
+          endedReason:
+            history.endedReason ??
+            (history.sessionLimitReached || hydrated.length >= MAX_SESSION_MESSAGES
+              ? "chat_too_long"
+              : null),
+          hydrated: true,
+        };
+        queryClient.setQueryData<AiStreamCacheState>(cacheKey, nextState);
+        setStreamState(nextState);
+        if (hydrated.length > 0) {
+          scrollToEnd();
+        }
+      } finally {
+        if (!cancelled) {
+          setIsHydrating(false);
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [cacheKey, getAccessToken, queryClient, scrollToEnd]);
+  }, [cacheKey, getAccessToken, queryClient, scrollToEnd, walletAddress]);
 
   const startNewChat = useCallback(() => {
     voice.endConversation();
     voice.setVoiceError(null);
     setInputText("");
+    setIsHydrating(false);
     const nextSessionId = createSessionId();
     updateStreamState(() => ({
       sessionId: nextSessionId,
       messages: [],
       endedReason: null,
+      hydrated: true,
     }));
     void SecureStore.setItemAsync(
       getSessionStorageKey(cacheKey[1]),
       nextSessionId
     ).catch(() => undefined);
-  }, [cacheKey, updateStreamState, voice]);
+    void queryClient.invalidateQueries({ queryKey: ["aiSessions"] });
+  }, [cacheKey, queryClient, updateStreamState, voice]);
+
+  const handleSelectSession = useCallback(
+    async (selectedSessionId: string) => {
+      voice.endConversation();
+      voice.setVoiceError(null);
+      setInputText("");
+      setIsHydrating(true);
+      try {
+        const accessToken = await getAccessToken();
+        if (!accessToken) return;
+        const history = await fetchAiHistory(accessToken, selectedSessionId);
+        const hydrated: StreamMessage[] = history.messages.map((item, idx) => ({
+          id: `hist-${selectedSessionId}-${idx}-${item.createdAt}`,
+          role: item.role,
+          text: item.text,
+          ...(item.card ? { card: item.card } : {}),
+          ...(item.receipt ? { receipt: item.receipt } : {}),
+        }));
+        const nextState: AiStreamCacheState = {
+          sessionId: selectedSessionId,
+          messages: hydrated,
+          endedReason:
+            history.endedReason ??
+            (history.sessionLimitReached || hydrated.length >= MAX_SESSION_MESSAGES
+              ? "chat_too_long"
+              : null),
+          hydrated: true,
+        };
+        queryClient.setQueryData<AiStreamCacheState>(cacheKey, nextState);
+        setStreamState(nextState);
+        void SecureStore.setItemAsync(
+          getSessionStorageKey(cacheKey[1]),
+          selectedSessionId
+        ).catch(() => undefined);
+        if (hydrated.length > 0) {
+          scrollToEnd();
+        }
+      } finally {
+        setIsHydrating(false);
+      }
+    },
+    [cacheKey, getAccessToken, queryClient, scrollToEnd, voice]
+  );
 
   const handleSendMessage = useCallback(
     async (rawText: string, options?: { fromVoice?: boolean }) => {
@@ -369,6 +444,16 @@ export default function AiCommandScreen() {
                 ),
                 endedReason: "transaction_completed",
               }));
+              void (async () => {
+                await saveAiSessionReceipt(
+                  await getAccessToken(),
+                  sessionId,
+                  receipt
+                );
+                void queryClient.invalidateQueries({
+                  queryKey: ["aiSessions"],
+                });
+              })();
               void refetchBalances();
             }}
           />
@@ -426,42 +511,52 @@ export default function AiCommandScreen() {
     );
   };
 
-  const renderEmptyState = () => (
-    <View className="flex-1 justify-center items-center px-6 py-10">
-      <Image
-        source={require("../../assets/icons/ascent-ai-orb-1024.png")}
-        style={{ width: 72, height: 72, borderRadius: 36, marginBottom: 16 }}
-        resizeMode="cover"
-      />
-      <Text className="text-white text-xl font-p_semibold_600 text-center mb-2">
-        Ask Ascent anything
-      </Text>
-      <Text className="text-grey text-sm font-i_regular_400 text-center mb-6 leading-5">
-        Check your digital dollar balance, draft zero-gas transfers by voice or
-        text, or explore curated mini-apps — every send stays biometric-protected.
-      </Text>
+  const renderEmptyState = () => {
+    if (isHydrating) {
+      return (
+        <View className="flex-1 justify-center items-center py-10">
+          <ActivityIndicator size="small" color="#5CC6FF" />
+        </View>
+      );
+    }
 
-      <View className="w-full gap-2.5">
-        {[
-          "What's my balance?",
-          "Show my recent activity",
-          "Calculate my 2.5% annual giving",
-          "Which chains can I bridge USDC to?",
-        ].map((suggestion) => (
-          <TouchableOpacity
-            key={suggestion}
-            onPress={() => void handleSendMessage(suggestion)}
-            className="bg-[#EFEDCE1A] border border-white/10 rounded-2xl px-4 py-3 flex-row items-center justify-between"
-          >
-            <Text className="text-white text-xs font-i_medium_500">
-              {suggestion}
-            </Text>
-            <Ionicons name="arrow-forward" size={14} color="#5CC6FF" />
-          </TouchableOpacity>
-        ))}
+    return (
+      <View className="flex-1 justify-center items-center px-6 py-10">
+        <Image
+          source={require("../../assets/icons/ascent-ai-orb-1024.png")}
+          style={{ width: 72, height: 72, borderRadius: 36, marginBottom: 16 }}
+          resizeMode="cover"
+        />
+        <Text className="text-white text-xl font-p_semibold_600 text-center mb-2">
+          Ask Ascent anything
+        </Text>
+        <Text className="text-grey text-sm font-i_regular_400 text-center mb-6 leading-5">
+          Check your digital dollar balance, draft zero-gas transfers by voice or
+          text, or explore curated mini-apps — every send stays biometric-protected.
+        </Text>
+
+        <View className="w-full gap-2.5">
+          {[
+            "What's my balance?",
+            "Show my recent activity",
+            "Calculate my 2.5% annual impact contribution",
+            "Which chains can I bridge USDC to?",
+          ].map((suggestion) => (
+            <TouchableOpacity
+              key={suggestion}
+              onPress={() => void handleSendMessage(suggestion)}
+              className="bg-[#EFEDCE1A] border border-white/10 rounded-2xl px-4 py-3 flex-row items-center justify-between"
+            >
+              <Text className="text-white text-xs font-i_medium_500">
+                {suggestion}
+              </Text>
+              <Ionicons name="arrow-forward" size={14} color="#5CC6FF" />
+            </TouchableOpacity>
+          ))}
+        </View>
       </View>
-    </View>
-  );
+    );
+  };
 
   return (
     <SafeAreaView
@@ -480,6 +575,10 @@ export default function AiCommandScreen() {
         onQrPress={() => {
           if (voice.isConversationActive) voice.endConversation();
           setShowQRScanner(true);
+        }}
+        onPastChatsPress={() => {
+          if (voice.isConversationActive) voice.endConversation();
+          setShowPastChats(true);
         }}
         onNewChatPress={handleNewChatPress}
         onSendPress={() => {
@@ -549,6 +648,14 @@ export default function AiCommandScreen() {
         }}
         navigation={router}
         initialRecipientAddress={scannedRecipient}
+      />
+
+      <PastChatsModal
+        visible={showPastChats}
+        activeSessionId={sessionId}
+        onClose={() => setShowPastChats(false)}
+        onSelectSession={(id) => void handleSelectSession(id)}
+        onStartNewChat={startNewChat}
       />
     </SafeAreaView>
   );

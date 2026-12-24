@@ -20,7 +20,7 @@ export const QUICK_CHIPS = [
   { label: "Receive", prompt: "Show my receive address" },
   { label: "History", prompt: "Show my recent activity" },
   { label: "Bridge", prompt: "Which chains can I bridge USDC to?" },
-  { label: "Giving", prompt: "Calculate my 2.5% annual giving" },
+  { label: "Impact", prompt: "Calculate my 2.5% annual impact contribution" },
   { label: "Mini-Apps", prompt: "Show curated mini-apps" },
 ] as const;
 
