@@ -1,16 +1,42 @@
 # Ascent Backend API
 
-This directory hosts the **NestJS + Fastify + MongoDB Atlas** backend service for the Ascent monorepo.
+**NestJS + Fastify + MongoDB Atlas + Openfort Managed Cloud** backend service for the Ascent monorepo, with live **Swagger / OpenAPI 3.0** documentation powered by `@nestjs/swagger`.
 
-## Planned Architecture
+## Quickstart
 
-- **Runtime / Framework**: NestJS with `@nestjs/platform-fastify` (stateless, horizontally scalable)
-- **Database**: MongoDB Atlas Replica Set (`@nestjs/mongoose` / `mongoose`) with atomic single-document operations and multi-document ACID transactions where required
-- **API Documentation**: Live **Swagger / OpenAPI 3.0** docs powered by `@nestjs/swagger` served at `/docs` (and exported to `docs/api/openapi.yaml`)
-- **Authentication & Recovery**: Openfort Managed Cloud IAM verification (`AuthModule`) and Shield Automatic Recovery session creation (`OpenfortShieldModule`)
+```bash
+# From repo root:
+npm run backend:install
+cp backend/.env.example backend/.env
+# Fill in MONGODB_URI, OPENFORT_*, and SHIELD_* values in backend/.env
+npm run backend:dev
+```
 
-## Status
+## Swagger / OpenAPI Documentation
 
-Placeholder created during monorepo restructuring (`chore/monorepo-setup`). The initial NestJS scaffold, `AuthModule`, `OpenfortShieldModule`, and Swagger documentation will be added on `feat/openfort-auth` (Phase 1).
+- **Live Swagger UI** (when server is running): `http://localhost:3001/docs`
+- **Raw OpenAPI JSON** (when server is running): `http://localhost:3001/docs-json`
+- **Exported OpenAPI YAML** (committed spec generated directly from NestJS Swagger decorators): [`docs/api/openapi.yaml`](../docs/api/openapi.yaml)
+- Regenerate the YAML spec anytime without a live database:
 
-See [`docs/phases/PHASE_1_OPENFORT_AUTH_AND_RECOVERY.md`](../docs/phases/PHASE_1_OPENFORT_AUTH_AND_RECOVERY.md) for the Phase 1 specification.
+```bash
+npm --prefix backend run openapi:export
+```
+
+## Implemented Phase 1 Endpoints
+
+| Method | Path | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/health` | Public | Service health probe |
+| `POST` | `/openfort-shield/encryption-session` | Openfort Bearer Token | Verifies session via `openfort.iam.getSession` and returns `{ session }` |
+| `POST` | `/auth/sync` | Openfort Bearer Token | Atomically upserts user + embedded EOA wallet into MongoDB Atlas `users` |
+| `GET` | `/auth/me` | Openfort Bearer Token | Fetches current user's synced profile |
+
+## Verification Scripts
+
+```bash
+npm run backend:typecheck
+npm run backend:lint
+npm run backend:test
+npm run backend:build
+```

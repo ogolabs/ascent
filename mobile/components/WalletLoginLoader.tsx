@@ -1,7 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, Image, Animated } from "react-native";
 
-export function WalletLoginLoader() {
+interface WalletLoginLoaderProps {
+  statusMessage?: string;
+}
+
+export function WalletLoginLoader({
+  statusMessage = "Accessing your secure wallet...",
+}: WalletLoginLoaderProps) {
   const [progressAnim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -40,8 +46,8 @@ export function WalletLoginLoader() {
 
       <View className="w-full px-4">
         <View className="w-full justify-center h-96 bg-grey/20 rounded-3xl px-3 py-12 border border-white/10">
-          <Text className="text-white text-lg mb-5 font-p_semibold_600 self-center">
-            Accessing your secure wallet...
+          <Text className="text-white text-lg mb-5 font-p_semibold_600 self-center text-center">
+            {statusMessage}
           </Text>
           <Text className="text-grey text-sm mb-5 font-i_regular_400">
             Your <Text className="font-p_bold_700">private keys</Text> stay
