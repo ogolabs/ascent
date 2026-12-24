@@ -12,6 +12,32 @@ export const envSchema = z.object({
   SHIELD_PUBLISHABLE_KEY: z.string().optional(),
   SHIELD_SECRET_KEY: z.string().optional(),
   SHIELD_ENCRYPTION_SHARE: z.string().optional(),
+  ELECTRONEUM_NETWORK: z.enum(["mainnet", "testnet"]).default("testnet"),
+  ELECTRONEUM_RPC_URL: z.string().url().optional().or(z.literal("")),
+  GAS_VAULT_ADDRESS: z
+    .string()
+    .regex(/^0x[a-fA-F0-9]{40}$/)
+    .optional()
+    .or(z.literal("")),
+  TREASURY_ADDRESS: z
+    .string()
+    .regex(/^0x[a-fA-F0-9]{40}$/)
+    .optional()
+    .or(z.literal("")),
+  RELAYER_PRIVATE_KEY: z.string().optional(),
+  UPSTASH_REDIS_REST_URL: z.string().url().optional().or(z.literal("")),
+  UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
+  INDEXER_SECRET: z.string().optional(),
+  TESTNET_USDC_ADDRESS: z
+    .string()
+    .regex(/^0x[a-fA-F0-9]{40}$/)
+    .optional()
+    .or(z.literal("")),
+  TESTNET_USDT_ADDRESS: z
+    .string()
+    .regex(/^0x[a-fA-F0-9]{40}$/)
+    .optional()
+    .or(z.literal("")),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

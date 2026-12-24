@@ -1,22 +1,21 @@
 import { formatUnits } from "viem";
-import axios from "axios";
 import { createPublicClientInstance } from "@/config/config";
 import ERC20ABI from "@/constants/ERC20ABI.json";
 import { tokenDetails } from "@/constants/tokens";
 import {
   Token,
   TokenBalanceData,
-  CoinMarketCapResponse,
+  PriceOracleResponse,
 } from "@/types/interfaces";
 
 const publicClient = createPublicClientInstance();
 
 /**
- * Map token symbols for API calls - remove 'e' prefix for eUSDC and eUSDT
+ * Map wrapped/legacy/testnet token symbols to canonical price oracle symbols.
  */
 export const getApiSymbol = (symbol: string): string => {
-  if (symbol === 'eUSDC') return 'USDC';
-  if (symbol === 'eUSDT') return 'USDT';
+  if (symbol === "eUSDC" || symbol === "tUSDC") return "USDC";
+  if (symbol === "eUSDT" || symbol === "tUSDT") return "USDT";
   return symbol;
 };
 
@@ -36,7 +35,7 @@ export const fetchRawTokenBalances = async (
   });
 
   // Get ERC20 token balances
-  const erc20Balances = await Promise.all(
+  const erc20Balances = (await Promise.all(
     tokenDetails
       .filter(
         (token): token is Token & { address: `0x${string}` } =>
@@ -59,7 +58,7 @@ export const fetchRawTokenBalances = async (
           return 0n;
         }
       })
-  ) as bigint[];
+  )) as bigint[];
 
   return { etnBalance, erc20Balances };
 };
@@ -77,68 +76,73 @@ export const formatTokenBalances = (
         ...token,
         balance: formatUnits(etnBalance, token.decimals),
       };
-    } else {
-      const erc20Index = tokenDetails
-        .slice(0, index)
-        .filter((t) => t.address).length;
-      return {
-        ...token,
-        balance: formatUnits(
-          typeof erc20Balances[erc20Index] === "bigint"
-            ? erc20Balances[erc20Index]
-            : 0n,
-          token.decimals
-        ),
-      };
     }
+
+    const erc20Index = tokenDetails
+      .slice(0, index)
+      .filter((t) => t.address).length;
+    return {
+      ...token,
+      balance: formatUnits(
+        typeof erc20Balances[erc20Index] === "bigint"
+          ? erc20Balances[erc20Index]
+          : 0n,
+        token.decimals
+      ),
+    };
   });
 };
 
-/**
- * Fetch token prices from CoinMarketCap API
- */
-export const fetchTokenPrices = async (): Promise<CoinMarketCapResponse> => {
-  const apiSymbols = tokenDetails
-    .map((token) => getApiSymbol(token.symbol))
-    .join(",");
-
-  const response = await axios.get<CoinMarketCapResponse>(
-    "https://pro-api.coinmarketcap.com/v2/cryptocurrency/quotes/latest",
-    {
-      params: {
-        symbol: apiSymbols,
-        convert: "USD",
-      },
-      headers: {
-        "X-CMC_PRO_API_KEY": process.env.EXPO_PUBLIC_COINMARKETCAP_API,
-        Accept: "application/json",
-        "Accept-Encoding": "deflate, gzip",
-      },
-    }
-  );
-
-  if (!response.data || !response.data.data) {
-    throw new Error("Invalid CoinMarketCap API response");
-  }
-
-  return response.data;
+const FALLBACK_PRICES: PriceOracleResponse = {
+  prices: { ETN: 0, USDC: 1, USDT: 1 },
+  updatedAt: new Date(0).toISOString(),
+  source: "fallback",
 };
 
 /**
- * Add USD values to tokens based on price data
+ * Fetch cached USD prices from Ascent NestJS PriceOracleModule (GET /prices).
+ */
+export const fetchTokenPrices = async (): Promise<PriceOracleResponse> => {
+  const apiUrl = (process.env.EXPO_PUBLIC_API_URL ?? "")
+    .trim()
+    .replace(/\/+$/, "");
+  if (!apiUrl) {
+    return FALLBACK_PRICES;
+  }
+
+  try {
+    const response = await fetch(`${apiUrl}/prices`, {
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) {
+      return FALLBACK_PRICES;
+    }
+    const data = (await response.json()) as Partial<PriceOracleResponse>;
+    if (!data?.prices || typeof data.prices !== "object") {
+      return FALLBACK_PRICES;
+    }
+    return {
+      prices: data.prices,
+      updatedAt: data.updatedAt ?? new Date().toISOString(),
+      source: data.source ?? "cache",
+    };
+  } catch {
+    return FALLBACK_PRICES;
+  }
+};
+
+/**
+ * Add USD values to tokens based on PriceOracleResponse data
  */
 export const addTokenPrices = (
   tokens: Token[],
-  priceData: CoinMarketCapResponse
+  priceData: PriceOracleResponse
 ): Token[] => {
   return tokens.map((token) => {
-    const apiSymbol = getApiSymbol(token.symbol);
-    const tokenData = priceData.data[apiSymbol.toUpperCase()];
+    const apiSymbol = getApiSymbol(token.symbol).toUpperCase();
+    const tokenPrice = priceData.prices[apiSymbol];
 
-    if (!tokenData || !tokenData[0] || !tokenData[0].quote?.USD) {
-      console.warn(
-        `No price data available for ${token.symbol} (API symbol: ${apiSymbol})`
-      );
+    if (typeof tokenPrice !== "number") {
       return {
         ...token,
         usdAmount: 0,
@@ -149,7 +153,6 @@ export const addTokenPrices = (
       };
     }
 
-    const tokenPrice = tokenData[0].quote.USD.price || 0;
     const tokenValue = tokenPrice * parseFloat(token.balance || "0");
 
     return {
@@ -181,29 +184,23 @@ export const getTokenBalances = async (
   }
 
   try {
-    // Fetch raw balances and prices in parallel
     const [{ etnBalance, erc20Balances }, priceData] = await Promise.all([
       fetchRawTokenBalances(walletAddress),
       fetchTokenPrices(),
     ]);
 
-    // Format tokens with balances
     const tokensData = formatTokenBalances(etnBalance, erc20Balances);
-
-    // Add USD prices
     const tokensWithPrices = addTokenPrices(tokensData, priceData);
-
-    // Calculate total balance
     const totalBalance = calculateTotalBalance(tokensWithPrices);
 
     return {
       tokens: tokensWithPrices,
       totalBalance,
     };
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error(
       "Token balance fetch error:",
-      error.response?.data || error.message
+      error instanceof Error ? error.message : String(error)
     );
     throw error;
   }

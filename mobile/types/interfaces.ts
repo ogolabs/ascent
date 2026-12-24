@@ -8,6 +8,9 @@ export interface Token {
   usdAmount?: number;
   value: string;
   amount?: string;
+  isLegacy?: boolean;
+  isHyperlane?: boolean;
+  hyperlaneDomains?: string[];
 }
 export interface UseTokenBalancesOptions {
   enabled?: boolean;
@@ -25,29 +28,11 @@ export interface TokenBalanceData {
   totalBalance: number;
 }
 
-export interface CoinMarketCapResponse {
-    data: {
-      [symbol: string]: {
-        id: number;
-        name: string;
-        symbol: string;
-        quote: {
-          USD: {
-            price: number;
-            // other USD quote fields
-          };
-        };
-      }[];
-    };
-    status: {
-      timestamp: string;
-      error_code: number;
-      error_message: string;
-      elapsed: number;
-      credit_count: number;
-      notice: string | null;
-    };
-  }
+export interface PriceOracleResponse {
+  prices: Record<string, number>;
+  updatedAt: string;
+  source: "cache" | "coingecko" | "fallback";
+}
 
 export interface LogoutModalProps {
   visible: boolean;

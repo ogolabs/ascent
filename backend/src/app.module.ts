@@ -2,10 +2,16 @@ import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { MongooseModule } from "@nestjs/mongoose";
 import { AuthModule } from "./auth/auth.module";
+import { BlockchainModule } from "./blockchain/blockchain.module";
+import { CacheModule } from "./cache/cache.module";
 import { validateEnv } from "./config/env.schema";
 import { HealthController } from "./health/health.controller";
+import { HyperlaneModule } from "./hyperlane/hyperlane.module";
+import { IndexerModule } from "./indexer/indexer.module";
 import { OpenfortModule } from "./openfort/openfort.module";
 import { OpenfortShieldModule } from "./openfort-shield/openfort-shield.module";
+import { PriceOracleModule } from "./price-oracle/price-oracle.module";
+import { RelayerModule } from "./relayer/relayer.module";
 
 @Module({
   imports: [
@@ -29,9 +35,15 @@ import { OpenfortShieldModule } from "./openfort-shield/openfort-shield.module";
         };
       },
     }),
+    CacheModule,
+    BlockchainModule,
     OpenfortModule,
     OpenfortShieldModule,
     AuthModule,
+    PriceOracleModule,
+    HyperlaneModule,
+    RelayerModule,
+    IndexerModule,
   ],
   controllers: [HealthController],
 })

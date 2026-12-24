@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { Module } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { NestFactory } from "@nestjs/core";
 import {
   FastifyAdapter,
@@ -13,16 +14,37 @@ import { AuthController } from "../auth/auth.controller";
 import { AuthService } from "../auth/auth.service";
 import { OpenfortAuthGuard } from "../auth/guards/openfort-auth.guard";
 import { HealthController } from "../health/health.controller";
+import { HyperlaneController } from "../hyperlane/hyperlane.controller";
+import { HyperlaneService } from "../hyperlane/hyperlane.service";
+import { IndexerController } from "../indexer/indexer.controller";
+import { IndexerService } from "../indexer/indexer.service";
 import { OpenfortService } from "../openfort/openfort.service";
 import { OpenfortShieldController } from "../openfort-shield/openfort-shield.controller";
+import { PriceOracleController } from "../price-oracle/price-oracle.controller";
+import { PriceOracleService } from "../price-oracle/price-oracle.service";
+import { RelayerController } from "../relayer/relayer.controller";
+import { RelayerService } from "../relayer/relayer.service";
 import { buildSwaggerConfig } from "../swagger";
 
 @Module({
-  controllers: [HealthController, OpenfortShieldController, AuthController],
+  controllers: [
+    HealthController,
+    OpenfortShieldController,
+    AuthController,
+    PriceOracleController,
+    HyperlaneController,
+    RelayerController,
+    IndexerController,
+  ],
   providers: [
     OpenfortAuthGuard,
+    { provide: ConfigService, useValue: { get: () => undefined } },
     { provide: OpenfortService, useValue: {} },
     { provide: AuthService, useValue: {} },
+    { provide: PriceOracleService, useValue: {} },
+    { provide: HyperlaneService, useValue: {} },
+    { provide: RelayerService, useValue: {} },
+    { provide: IndexerService, useValue: {} },
   ],
 })
 class OpenApiExportModule {}
