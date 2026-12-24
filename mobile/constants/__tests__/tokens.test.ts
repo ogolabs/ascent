@@ -8,11 +8,9 @@ import {
 import { addTokenPrices, getApiSymbol } from "../../utils/tokenBalanceUtils";
 
 describe("Hyperlane token registry", () => {
-  it("lists verified Hyperlane USDC/USDT and marks legacy wrapped tokens", () => {
+  it("lists verified Hyperlane USDC/USDT only on mainnet", () => {
     const usdc = MAINNET_TOKENS.find((t) => t.symbol === "USDC");
     const usdt = MAINNET_TOKENS.find((t) => t.symbol === "USDT");
-    const eUsdc = MAINNET_TOKENS.find((t) => t.symbol === "eUSDC");
-    const eUsdt = MAINNET_TOKENS.find((t) => t.symbol === "eUSDT");
 
     expect(usdc?.address).toBe(HYPERLANE_USDC_MAINNET);
     expect(usdc?.isHyperlane).toBe(true);
@@ -21,16 +19,13 @@ describe("Hyperlane token registry", () => {
     expect(usdt?.address).toBe(HYPERLANE_USDT_MAINNET);
     expect(usdt?.isHyperlane).toBe(true);
 
-    expect(eUsdc?.isLegacy).toBe(true);
-    expect(eUsdt?.isLegacy).toBe(true);
+    expect(MAINNET_TOKENS).toHaveLength(2);
   });
 
   it("switches cleanly between mainnet and testnet tokens without exposing ETN", () => {
     expect(getTokensForNetwork("mainnet").map((t) => t.symbol)).toEqual([
       "USDC",
       "USDT",
-      "eUSDC",
-      "eUSDT",
     ]);
 
     expect(
@@ -40,8 +35,8 @@ describe("Hyperlane token registry", () => {
     ).toEqual(["tUSDC"]);
   });
 
-  it("maps wrapped/testnet symbols and computes USD values via PriceOracleResponse", () => {
-    expect(getApiSymbol("eUSDC")).toBe("USDC");
+  it("maps testnet symbols and computes USD values via PriceOracleResponse", () => {
+    expect(getApiSymbol("tUSDC")).toBe("USDC");
     expect(getApiSymbol("tUSDT")).toBe("USDT");
     expect(getApiSymbol("ETN")).toBe("ETN");
 

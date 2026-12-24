@@ -3,6 +3,6 @@ import TransactionHistoryList from "@/components/TransactionHistoryList";
 
 export default function TokenTransactions() {
   return (
-    <TransactionHistoryList title="Stablecoin History" mode="erc20" />
+    <TransactionHistoryList title="Transaction History" mode="erc20" />
   );
 }

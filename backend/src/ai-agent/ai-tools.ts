@@ -36,6 +36,22 @@ export const prepareBridgeArgsSchema = z.object({
     .trim()
     .toLowerCase()
     .default("base"),
+  recipientAddress: z.string().trim().max(120).optional(),
+});
+
+export const createPaymentLinkArgsSchema = z.object({
+  tokenSymbol: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .default("USDC"),
+  amount: z.string().trim().regex(/^\d+(\.\d{1,6})?$/),
+  sourceChain: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .default("base"),
+  memo: z.string().trim().max(120).optional(),
 });
 
 export const resolveContactArgsSchema = z.object({
@@ -167,7 +183,7 @@ export const AI_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: "prepareHyperlaneBridge",
     description:
-      "Draft a read-only Hyperlane cross-chain bridge quote preview between Electroneum and Ethereum, Base, or Avalanche.",
+      "Draft an outbound Hyperlane cross-chain bridge quote from Electroneum to an EXTERNAL 0x wallet or exchange address on Ethereum, Base, or Avalanche. NEVER bridge to an Ascent wallet or @handle on another chain. Live execution requires user biometrics on mainnet.",
     parametersJsonSchema: {
       type: "object",
       properties: {
@@ -177,8 +193,34 @@ export const AI_TOOL_DECLARATIONS: FunctionDeclaration[] = [
           type: "string",
           description: "Remote chain name: ethereum, base, or avalanche.",
         },
+        recipientAddress: {
+          type: "string",
+          description:
+            "Required external 0x wallet or exchange address on the destination chain. Never use an Ascent wallet address or @handle.",
+        },
       },
-      required: ["amount", "destinationChain"],
+      required: ["amount", "destinationChain", "recipientAddress"],
+    },
+  },
+  {
+    name: "createPaymentLink",
+    description:
+      "Create a shareable cross-chain Hyperlane payment request link so someone on Base, Ethereum, or Avalanche can pay the user's Electroneum wallet directly.",
+    parametersJsonSchema: {
+      type: "object",
+      properties: {
+        tokenSymbol: { type: "string", description: "USDC or USDT." },
+        amount: { type: "string", description: "Positive decimal token amount." },
+        sourceChain: {
+          type: "string",
+          description: "Chain the payer will send from: base, ethereum, or avalanche.",
+        },
+        memo: {
+          type: "string",
+          description: "Optional short note or invoice label (max 120 chars).",
+        },
+      },
+      required: ["amount", "sourceChain"],
     },
   },
   {
@@ -230,4 +272,6 @@ STRICT SAFETY & ETHICAL RULES:
 6. Use the provided tools for balances, receive info (wallet address, @handle, QR), history, contact lookups, transfer drafts, bridge quotes, on-chain impact contribution (2.5%, also covers charitable giving/donations), and mini-app search. Keep replies concise (1-2 short sentences).
 7. Speak naturally and warmly like a helpful human companion — contractions are great, and avoid markdown bullets, asterisks, or raw 0x hex strings in replies so voice playback sounds smooth. Understand casual spoken input such as filler words ("um", "hey", "like"), spoken numbers ("five bucks", "twenty dollars"), "at alex" meaning @alex, and follow-ups ("make it fee inclusive", "what about USDT?").
 8. Clarify transfer scope: usernames (@handles) and emails are strictly for internal transfers between Ascent users only. For external wallets or exchanges, users must share their 0x wallet address on Electroneum.
-9. Users can save friendly contact nicknames (e.g. "Save @alex as Mom") and later say "Send 5 to Mom".`;
+9. Users can save friendly contact nicknames (e.g. "Save @alex as Mom") and later say "Send 5 to Mom".
+10. Users can create shareable cross-chain payment request links via createPaymentLink (e.g. "Request 25 USDC from Base").
+11. Outbound bridging NEVER allows sending to the user's own Ascent wallet or any other Ascent wallet/handle/email on another chain because Ascent only supports Electroneum — funds bridged there would be inaccessible in Ascent. Always ask for an external 0x wallet or exchange address on the destination chain.`;

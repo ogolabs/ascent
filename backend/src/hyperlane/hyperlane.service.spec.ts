@@ -1,4 +1,6 @@
+import { BadRequestException } from "@nestjs/common";
 import type { Model } from "mongoose";
+import type { UserDocument } from "../auth/schemas/user.schema";
 import type { ElectroneumService } from "../blockchain/electroneum.service";
 import type { CacheService } from "../cache/cache.service";
 import {
@@ -10,7 +12,7 @@ import type { CrossChainIntentDocument } from "./schemas/cross-chain-intent.sche
 import type { WarpRouteDocument } from "./schemas/warp-route.schema";
 
 describe("HyperlaneService", () => {
-  function buildService() {
+  function buildService(ascentWallets: string[] = []) {
     const readContract = jest.fn().mockRejectedValue(new Error("offline"));
     const electroneumService = {
       getPublicClient: () => ({ readContract }),
@@ -27,6 +29,22 @@ describe("HyperlaneService", () => {
       findOne: jest.fn(),
     } as unknown as Model<CrossChainIntentDocument>;
 
+    const userModel = {
+      findOne: jest.fn((filter: { walletAddress: string }) => ({
+        select: () => ({
+          lean: () => ({
+            exec: jest.fn().mockResolvedValue(
+              ascentWallets
+                .map((w) => w.toLowerCase())
+                .includes(filter.walletAddress.toLowerCase())
+                ? { _id: "usr_ascent" }
+                : null
+            ),
+          }),
+        }),
+      })),
+    } as unknown as Model<UserDocument>;
+
     const cacheService = {
       getJson: jest.fn().mockResolvedValue(null),
       setJson: jest.fn().mockResolvedValue(undefined),
@@ -36,7 +54,8 @@ describe("HyperlaneService", () => {
       electroneumService,
       cacheService,
       warpRouteModel,
-      intentModel
+      intentModel,
+      userModel
     );
   }
 
@@ -102,5 +121,30 @@ describe("HyperlaneService", () => {
     expect(preview.transaction.to).toBe(
       ELECTRONEUM_HYPERLANE_CORE.interchainAccountRouterV3
     );
+  });
+
+  it("blocks outbound quotes to Ascent wallets while allowing inbound quotes", async () => {
+    const ascentWallet = "0x9c10728045b739603940a1996564934c283cd104";
+    const service = buildService([ascentWallet]);
+
+    await expect(
+      service.quoteBridge({
+        symbol: "USDC",
+        direction: "outbound",
+        remoteChain: "base",
+        amountBaseUnits: "10000000",
+        recipientAddress: ascentWallet,
+      })
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    const inbound = await service.quoteBridge({
+      symbol: "USDC",
+      direction: "inbound",
+      remoteChain: "base",
+      amountBaseUnits: "10000000",
+      recipientAddress: ascentWallet,
+    });
+    expect(inbound.destinationChain).toBe("electroneum");
+    expect(inbound.recipientAddress.toLowerCase()).toBe(ascentWallet);
   });
 });

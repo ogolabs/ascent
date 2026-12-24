@@ -7,11 +7,6 @@ export const HYPERLANE_USDC_MAINNET =
 export const HYPERLANE_USDT_MAINNET =
   "0x48E722f1458b253c2FB0E573F939318D7Dbd54e7" as `0x${string}`;
 
-export const LEGACY_EUSDC_MAINNET =
-  "0x74d64C56926E3D758404600B4B6f3954F4216e51" as `0x${string}`;
-export const LEGACY_EUSDT_MAINNET =
-  "0xD70B4b2e14cBA41fE011ea0c7021B6E64d960d87" as `0x${string}`;
-
 export const MAINNET_TOKENS: Token[] = [
   {
     symbol: "USDC",
@@ -34,26 +29,6 @@ export const MAINNET_TOKENS: Token[] = [
     amount: "",
     isHyperlane: true,
     hyperlaneDomains: ["ethereum"],
-  },
-  {
-    symbol: "eUSDC",
-    name: "Legacy Wrapped USDC",
-    decimals: 6,
-    address: LEGACY_EUSDC_MAINNET,
-    icon: tokenIcons.USDC,
-    value: "",
-    amount: "",
-    isLegacy: true,
-  },
-  {
-    symbol: "eUSDT",
-    name: "Legacy Wrapped USDT",
-    decimals: 6,
-    address: LEGACY_EUSDT_MAINNET,
-    icon: tokenIcons.USDT,
-    value: "",
-    amount: "",
-    isLegacy: true,
   },
 ];
 

@@ -10,10 +10,15 @@ import type { IndexerService } from "../indexer/indexer.service";
 import type { PriceOracleService } from "../price-oracle/price-oracle.service";
 import { calculateServiceFee } from "../relayer/fee-calculator";
 import type { RelayerService } from "../relayer/relayer.service";
+import {
+  handleCreatePaymentLink,
+  handlePrepareBridge,
+} from "./ai-hyperlane-tools";
 import { formatTrimmed } from "./ai-intent.helpers";
 import {
   CURATED_MINI_APPS,
   annualGivingArgsSchema,
+  createPaymentLinkArgsSchema,
   explainTopicArgsSchema,
   historyArgsSchema,
   prepareBridgeArgsSchema,
@@ -25,7 +30,6 @@ import {
 import { evaluateTransferSafety } from "./ai-transfer-safety";
 import type {
   AiBalanceCardData,
-  AiBridgeQuoteCardData,
   AiGoalCardData,
   AiHistoryCardData,
   AiInlineCardData,
@@ -201,7 +205,17 @@ export class AiToolExecutor {
               "To quote a bridge, share the amount, token (USDC/USDT), and destination chain (Ethereum, Base, or Avalanche).",
           };
         }
-        return this.handlePrepareBridge(playerId, parsed.data);
+        return handlePrepareBridge(this.deps, playerId, parsed.data);
+      }
+      case "createPaymentLink": {
+        const parsed = createPaymentLinkArgsSchema.safeParse(rawArgs);
+        if (!parsed.success) {
+          return {
+            reply:
+              'To create a payment request link, share the amount, token (USDC/USDT), and source chain — for example: "Request 25 USDC from Base".',
+          };
+        }
+        return handleCreatePaymentLink(this.deps, playerId, parsed.data);
       }
       case "calculateAnnualGiving": {
         const parsed = annualGivingArgsSchema.safeParse(rawArgs);
@@ -551,62 +565,6 @@ export class AiToolExecutor {
         : `Ready to send ${card.recipientReceives} ${token.symbol} to ${recipientDisplay} with $0.00 gas. Review the card below and confirm with biometrics.`,
       card,
     };
-  }
-
-  private async handlePrepareBridge(
-    playerId: string,
-    args: {
-      tokenSymbol: string;
-      amount: string;
-      destinationChain: string;
-    }
-  ): Promise<{ reply: string; card?: AiBridgeQuoteCardData }> {
-    const profile = await this.deps.authService.getProfile(playerId);
-    const symbol = args.tokenSymbol.replace(/^T/i, "").toUpperCase();
-    try {
-      const { routes } = await this.deps.hyperlaneService.getRoutes();
-      const matchedRoute = routes.find(
-        (item) => item.symbol.toUpperCase() === symbol
-      );
-      if (!matchedRoute) {
-        const supported = routes.map((r) => r.symbol).join(", ");
-        return {
-          reply: supported
-            ? `Hyperlane bridge routes currently support ${supported}.`
-            : "No Hyperlane bridge routes are available right now.",
-        };
-      }
-
-      const amountBaseUnits = parseUnits(
-        args.amount,
-        matchedRoute.decimals
-      ).toString();
-      const quote = await this.deps.hyperlaneService.quoteBridge({
-        symbol: matchedRoute.symbol,
-        direction: "outbound",
-        remoteChain: args.destinationChain,
-        amountBaseUnits,
-        recipientAddress: profile.walletAddress,
-      });
-
-      return {
-        reply: `Here's a Hyperlane bridge quote for ${args.amount} ${quote.symbol} to ${quote.destinationChain}. Full 1-tap bridging UI arrives with cross-chain execution.`,
-        card: {
-          type: "bridge_quote",
-          tokenSymbol: quote.symbol,
-          sourceChain: quote.sourceChain,
-          destinationChain: quote.destinationChain,
-          amount: args.amount,
-          estimatedFeeWei: quote.interchainGasQuoteWei,
-          summary: `Electroneum → ${quote.destinationChain} via Hyperlane Warp Route`,
-        },
-      };
-    } catch {
-      return {
-        reply:
-          "Hyperlane routes currently support USDC (Ethereum, Base, Avalanche) and USDT (Ethereum).",
-      };
-    }
   }
 
   private async handleAnnualGiving(

@@ -10,7 +10,6 @@ export interface Token {
   usdAmount?: number;
   value: string;
   amount?: string;
-  isLegacy?: boolean;
   isHyperlane?: boolean;
   hyperlaneDomains?: string[];
 }

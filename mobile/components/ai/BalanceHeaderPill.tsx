@@ -117,10 +117,13 @@ export const BalanceHeaderPill: React.FC<BalanceHeaderPillProps> = ({
               {t.symbol}
             </Text>
             <Text className="text-grey text-xs font-i_regular_400">
-              {balanceVisible ? `${t.balance ?? "0.00"} (${t.value || "$0.00"})` : "••••"}
+              {balanceVisible
+                ? `${t.balance ?? "0.00"} (${t.value || "$0.00"})`
+                : "••••"}
             </Text>
           </View>
         ))}
+
         <View className="flex-row gap-2 mt-2 pt-2 border-t border-white/10">
           <TouchableOpacity
             onPress={onSendPress}

@@ -150,15 +150,6 @@ const SendTokenForm: React.FC<SendTokenFormProps> = ({
             </View>
           </TouchableOpacity>
 
-          {selectedToken?.isLegacy && (
-            <View className="rounded-xl px-3 py-2 mb-4 bg-[#EFEDCE1A] border border-champagne/40">
-              <Text className="text-champagne text-xs font-i_regular_400">
-                Legacy wrapped token — we recommend switching to canonical
-                Hyperlane USDC or USDT.
-              </Text>
-            </View>
-          )}
-
           {/* Recipient Input */}
           <Text className="text-white mt-2 mb-2 font-i_regular_400 text-sm">
             Recipient (@handle, email, or 0x address)

@@ -29,12 +29,14 @@ import {
 } from "@/services/walletApi";
 import { setSystemPromptActive } from "@/utils/appLockGuard";
 import GradientButton from "@/components/GradientButton";
+import { PaymentLinkModal } from "@/components/PaymentLinkModal";
 
 export default function Receive() {
   const [copied, setCopied] = useState(false);
   const [copiedHandle, setCopiedHandle] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
   const [showHandleModal, setShowHandleModal] = useState(false);
+  const [showPaymentLinkModal, setShowPaymentLinkModal] = useState(false);
   const [handleInput, setHandleInput] = useState("");
   const [localClaimedHandle, setLocalClaimedHandle] = useState<string | null>(
     null
@@ -280,8 +282,25 @@ export default function Receive() {
               </Text>
             </TouchableOpacity>
           </LinearGradient>
+
+          <TouchableOpacity
+            onPress={() => setShowPaymentLinkModal(true)}
+            activeOpacity={0.8}
+            className="w-full mt-3 bg-[#EFEDCE1A] border border-white/10 rounded-xl py-3 px-4 flex-row items-center justify-center gap-2"
+          >
+            <Ionicons name="link-outline" size={18} color="#5CC6FF" />
+            <Text className="text-blue-100 text-sm font-b_semibold_600">
+              Create Cross-Chain Payment Link
+            </Text>
+          </TouchableOpacity>
         </View>
       </View>
+
+      <PaymentLinkModal
+        visible={showPaymentLinkModal}
+        recipientAddress={walletAddress}
+        onClose={() => setShowPaymentLinkModal(false)}
+      />
 
       {/* Claim @handle Modal */}
       <Modal

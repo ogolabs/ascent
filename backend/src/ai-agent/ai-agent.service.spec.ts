@@ -85,11 +85,21 @@ describe("AiAgentService", () => {
     } as unknown as RelayerService;
 
     const contactsService = {
-      resolveContact: jest.fn().mockResolvedValue({
-        found: true,
-        walletAddress: "0x71c7656ec7ab88b098defb751b7401b5f6d8976f",
-        handle: "alex",
-        isExternal: false,
+      resolveContact: jest.fn(async (query: string) => {
+        const lower = query.toLowerCase();
+        if (lower === "0x1111111111111111111111111111111111111111") {
+          return {
+            found: true,
+            walletAddress: "0x1111111111111111111111111111111111111111",
+            isExternal: true,
+          };
+        }
+        return {
+          found: true,
+          walletAddress: "0x71c7656ec7ab88b098defb751b7401b5f6d8976f",
+          handle: "alex",
+          isExternal: false,
+        };
       }),
       getRecentRecipients: jest.fn().mockResolvedValue({
         items: options?.recentRecipients ?? [],
@@ -107,18 +117,28 @@ describe("AiAgentService", () => {
 
     const hyperlaneService = {
       quoteBridge: jest.fn(),
+      createPaymentIntent: jest.fn().mockResolvedValue({
+        intentCode: "abc123def456",
+        status: "open",
+        expiresAt: "2026-12-27T12:00:00.000Z",
+        memo: "Invoice 42",
+        route: {},
+      }),
       getRoutes: jest.fn().mockResolvedValue({
         core: {},
         routes: [
           {
             symbol: "USDC",
             decimals: 6,
-            connections: [{ chainName: "ethereum" }, { chainName: "base" }],
+            connections: [
+              { chainName: "ethereum", domainId: 1 },
+              { chainName: "base", domainId: 8453 },
+            ],
           },
           {
             symbol: "USDT",
             decimals: 6,
-            connections: [{ chainName: "ethereum" }],
+            connections: [{ chainName: "ethereum", domainId: 1 }],
           },
         ],
       }),
@@ -535,6 +555,132 @@ describe("AiAgentService", () => {
     if (dupRes.card?.type === "transfer_confirm") {
       expect(dupRes.card.limitExceeded).toBeUndefined();
       expect(dupRes.card.warning?.toLowerCase()).toContain("5 minutes");
+    }
+  });
+
+  it("creates a shareable cross-chain payment request link via natural phrasing", async () => {
+    const { service } = buildService();
+    const hyperlaneMock = (
+      service as unknown as {
+        hyperlaneService: { createPaymentIntent: jest.Mock };
+      }
+    ).hyperlaneService;
+
+    const res = await service.chat("usr_1", {
+      message: "Request 25 USDC from Base for Invoice 42",
+    });
+
+    expect(hyperlaneMock.createPaymentIntent).toHaveBeenCalledWith(
+      "usr_1",
+      expect.objectContaining({
+        symbol: "USDC",
+        sourceChain: "base",
+        amountBaseUnits: "25000000",
+        recipientAddress: "0x9c10728045b739603940a1996564934c283cd104",
+        memo: "Invoice 42",
+        expiresInHours: 72,
+      })
+    );
+    expect(res.card?.type).toBe("payment_link");
+    if (res.card?.type === "payment_link") {
+      expect(res.card.intentCode).toBe("abc123def456");
+      expect(res.card.deepLink).toBe("ascent://pay/abc123def456");
+      expect(res.card.shareUrl).toContain("/pay/abc123def456");
+      expect(res.card.symbol).toBe("USDC");
+      expect(res.card.sourceChain).toBe("base");
+      expect(res.card.amount).toBe("25");
+    }
+  });
+
+  it("requires an external 0x address and blocks Ascent wallets on outbound bridges", async () => {
+    const { service } = buildService();
+    const hyperlaneMock = (
+      service as unknown as {
+        hyperlaneService: { quoteBridge: jest.Mock };
+      }
+    ).hyperlaneService;
+
+    const missingRecipient = await service.chat("usr_1", {
+      message: "Bridge 10 USDC to Base",
+    });
+    expect(missingRecipient.card).toBeUndefined();
+    expect(missingRecipient.reply.toLowerCase()).toContain("external 0x");
+    expect(hyperlaneMock.quoteBridge).not.toHaveBeenCalled();
+
+    const selfWallet = await service.chat("usr_1", {
+      message:
+        "Bridge 10 USDC to 0x9c10728045b739603940a1996564934c283cd104 on Base",
+    });
+    expect(selfWallet.card).toBeUndefined();
+    expect(selfWallet.reply.toLowerCase()).toContain("blocked");
+    expect(hyperlaneMock.quoteBridge).not.toHaveBeenCalled();
+
+    const otherAscentUser = await service.chat("usr_1", {
+      message: "Bridge 10 USDC to @alex on Base",
+    });
+    expect(otherAscentUser.card).toBeUndefined();
+    expect(otherAscentUser.reply.toLowerCase()).toContain("cannot bridge");
+    expect(hyperlaneMock.quoteBridge).not.toHaveBeenCalled();
+
+    const otherAscentAddress = await service.chat("usr_1", {
+      message:
+        "Bridge 10 USDC to 0x71c7656ec7ab88b098defb751b7401b5f6d8976f on Base",
+    });
+    expect(otherAscentAddress.card).toBeUndefined();
+    expect(otherAscentAddress.reply.toLowerCase()).toContain("blocked");
+    expect(hyperlaneMock.quoteBridge).not.toHaveBeenCalled();
+  });
+
+  it("returns execution payload, destinationDomain, and network in bridge_quote cards for external addresses", async () => {
+    const { service } = buildService();
+    const externalAddress = "0x1111111111111111111111111111111111111111";
+    const hyperlaneMock = (
+      service as unknown as {
+        hyperlaneService: { quoteBridge: jest.Mock };
+      }
+    ).hyperlaneService;
+    hyperlaneMock.quoteBridge.mockResolvedValue({
+      symbol: "USDC",
+      decimals: 6,
+      direction: "outbound",
+      sourceChain: "electroneum",
+      destinationChain: "base",
+      destinationDomain: 8453,
+      recipientAddress: externalAddress,
+      amountBaseUnits: "10000000",
+      interchainGasQuoteWei: "500000000000000",
+      quoteSource: "onchain",
+      transactions: [
+        {
+          to: "0x3187deAd7A2Bd6770F5Fe81495D1B715926AAe6e",
+          value: "500000000000000",
+          data: "0x1234",
+        },
+      ],
+    });
+
+    const res = await service.chat("usr_1", {
+      message: `Bridge 10 USDC to ${externalAddress} on Base`,
+    });
+
+    expect(hyperlaneMock.quoteBridge).toHaveBeenCalledWith(
+      expect.objectContaining({
+        direction: "outbound",
+        recipientAddress: externalAddress,
+        remoteChain: "base",
+      })
+    );
+    expect(res.card?.type).toBe("bridge_quote");
+    if (res.card?.type === "bridge_quote") {
+      expect(res.card.recipientAddress).toBe(externalAddress);
+      expect(res.card.destinationDomain).toBe(8453);
+      expect(res.card.network).toBe("testnet");
+      expect(res.card.quoteSource).toBe("onchain");
+      expect(res.card.amountBaseUnits).toBe("10000000");
+      expect(res.card.transactions).toHaveLength(1);
+      expect(res.card.transactions?.[0].to).toBe(
+        "0x3187deAd7A2Bd6770F5Fe81495D1B715926AAe6e"
+      );
     }
   });
 });
