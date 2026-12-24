@@ -2,11 +2,13 @@ import { formatUnits } from "viem";
 import { createPublicClientInstance } from "@/config/config";
 import ERC20ABI from "@/constants/ERC20ABI.json";
 import { tokenDetails } from "@/constants/tokens";
+import { getOpenfortConfig } from "@/services/openfortConfig";
 import {
   Token,
   TokenBalanceData,
   PriceOracleResponse,
 } from "@/types/interfaces";
+import { devError, devWarn } from "@/utils/devLog";
 
 const publicClient = createPublicClientInstance();
 
@@ -103,9 +105,7 @@ const FALLBACK_PRICES: PriceOracleResponse = {
  * Fetch cached USD prices from Ascent NestJS PriceOracleModule (GET /prices).
  */
 export const fetchTokenPrices = async (): Promise<PriceOracleResponse> => {
-  const apiUrl = (process.env.EXPO_PUBLIC_API_URL ?? "")
-    .trim()
-    .replace(/\/+$/, "");
+  const apiUrl = getOpenfortConfig().apiUrl;
   if (!apiUrl) {
     return FALLBACK_PRICES;
   }
@@ -115,6 +115,9 @@ export const fetchTokenPrices = async (): Promise<PriceOracleResponse> => {
       headers: { Accept: "application/json" },
     });
     if (!response.ok) {
+      devWarn("Prices", "GET /prices returned non-OK status", {
+        status: response.status,
+      });
       return FALLBACK_PRICES;
     }
     const data = (await response.json()) as Partial<PriceOracleResponse>;
@@ -126,7 +129,10 @@ export const fetchTokenPrices = async (): Promise<PriceOracleResponse> => {
       updatedAt: data.updatedAt ?? new Date().toISOString(),
       source: data.source ?? "cache",
     };
-  } catch {
+  } catch (err) {
+    devError("Prices", "GET /prices network error", {
+      message: err instanceof Error ? err.message : "Unknown error",
+    });
     return FALLBACK_PRICES;
   }
 };
