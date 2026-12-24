@@ -21,7 +21,7 @@
 
 ### Core Brand Promises
 1. **True Self-Custody, Zero Seed Phrases** — Users sign in with **Google** on Android (plus **Sign in with Apple** alongside Google on iOS) via **Openfort Managed Cloud** with Shield Automatic Recovery. No 12/24-word seed phrases to lose, write down, or phish. Ascent never holds or controls a user's private key.
-2. **Zero Gas Friction (`0 ETN` Required)** — Native `ETN` remains visible in the wallet for users who want it, but users **never need to hold or buy ETN** to send stablecoins. `AscentGasVault.sol` automatically drips exact transfer gas right before every stablecoin send.
+2. **Zero Gas Friction (`0 ETN` Required)** — Native `ETN` is **hidden completely from the user-facing UI** so users experience a pure digital-dollar wallet and cannot see or accidentally spend sponsored gas dust. Before every stablecoin transfer, NestJS checks the wallet's on-chain `ETN` balance and **only drips the deficit** from `AscentGasVault.sol` (skipping the drip entirely if the wallet already holds enough `ETN` for the transfer).
 3. **Ethical & Interest-Free by Design** — Transparent flat-rate **Service Fee** (`10%`, capped at `$1.50` initially, configurable via MongoDB `feeConfig`). Zero interest, zero speculative leverage, zero gambling.
 4. **AI-Agent-First Command Center** — The primary home experience is a voice + text AI canvas that renders native Ascent cards inline (balances, fee-preview transfers, receipts, mini-apps, savings goals), always backed by biometric confirmation.
 5. **Cross-App Portable Wallet & Mini-App Hub** — One Ascent identity and wallet works seamlessly **inside Ascent Mini-Apps** and **across external Electroneum mobile/web apps** (via WalletConnect v2 / `ascent://` deep links at launch, scaling to Openfort Ecosystem EIP-6963).
@@ -182,11 +182,11 @@ All three brand font families are bundled locally in `assets/fonts/` and loaded 
     - **Top Collapsible Balance Header Pill**: `bg-secondary-200` (`#07396A`), live USD balance + privacy eye toggle + quick Receive / QR Scan buttons (taps expand full asset drawer).
     - **Center Generative UI Stream**: Renders **branded native cards inline** (`BalanceCard`, `TransferConfirmCard` with Fee-on-Top / Fee-Inclusive toggle & `GradientButton`, `ReceiptCard`, `MiniAppCard`, `GoalCard`, `CrossAppApprovalSheet`) — **never** plain unstyled chat bubbles for financial actions.
     - **Bottom Persistent Voice + Text Command Dock**: Animated **Ascent Voice Orb** (`["#5CC6FF", "#EFEDCE"]` with `#AAF1FF` waterspout pulse ring), text input (`bg-[#EFEDCE1F] border border-[#5CC6FF] rounded-2xl`), and quick-action chips (`Send`, `Receive`, `Bridge`, `Scan`, `Goals`).
-  - **Wallet** *(Classic Full Portfolio View)*: Hero balance card (`circle-shadow.png`), Hyperlane `USDC`/`USDT` + `ETN` list, Send/Receive/Bridge/Swap, Live History, and zero-interest **Savings Goals & Giving** (replaces `Earn`).
+  - **Wallet** *(Classic Full Portfolio View)*: Hero balance card (`circle-shadow.png`), Hyperlane `USDC`/`USDT` list (`ETN` hidden from UI), Send/Receive/Bridge/Swap, Live History, and zero-interest **Savings Goals & Giving** (replaces `Earn`).
   - **Mini-Apps** *(Upgraded `DApps` Tab)*: Curated ethical Electroneum Super-App Store + active Cross-App session overview.
   - **Settings**: Account & Linked Providers (Google / Apple), Security & Biometrics, **Connected Cross-Apps** (WalletConnect / Deep Links with 1-tap revoke), Spending Limits, Export Key, Voice & Language.
 - **AI-First Visual Consistency Rule**: All generative cards strictly reuse `#07396A` / `#EFEDCE1A` glass surfaces, dark-navy contrast, Poppins/Inter/Be Vietnam Pro typography, and biometric gating.
-- Always use `SafeAreaView` from `react-native-safe-area-context` (never the deprecated React Native core `SafeAreaView` currently used in `receive.tsx`, `swap.tsx`, etc.).
+- Always use `SafeAreaView` and/or `useSafeAreaInsets()` from `react-native-safe-area-context` (never the deprecated React Native core `SafeAreaView`) so **no screen, tab bar, modal, bottom sheet, or floating action dock ever falls under Android/iOS native navigation bars, home indicators, or status bars**.
 
 ---
 
@@ -206,7 +206,7 @@ All three brand font families are bundled locally in `assets/fonts/` and loaded 
 | `"Email-based Creation"` | `components/OnboardingScreen.tsx` | `"Sign in with Google. No seed phrase."` *(iOS adds Apple option)* |
 | `"...backed up and protected by Privy."` | `app/(auth)/sign-in.tsx` | `"...protected by your device biometrics and automatic cloud recovery."` |
 | `"Processing Fee: 0.002 ETN + 0.05%"` | `modals/SendTokensModal/TransactionPreview.tsx` | `"Service Fee: 10% (capped at $1.50)"` + `"Network Gas: $0.00 (Covered by Ascent)"` |
-| `"Only send ETN, eUSDT, and eUSDC"` | `app/(wallet)/receive.tsx` | List active **Hyperlane Warp Route** stablecoins (e.g., `USDC`, `USDT`) + `ETN` on Electroneum (`52014`) |
+| `"Only send ETN, eUSDT, and eUSDC"` | `app/(wallet)/receive.tsx` | List active **Hyperlane Warp Route** stablecoins (e.g., `USDC`, `USDT`) on Electroneum (`52014`) — do not ask users to send `ETN` |
 
 ### Forbidden Terminology
 Never introduce these terms in user-facing UI, AI prompts, or mini-app listings:
@@ -222,7 +222,7 @@ Agents must always target the correct Electroneum Smart Chain network parameters
 | Parameter | Electroneum Mainnet | Electroneum Testnet |
 | :--- | :--- | :--- |
 | **Chain ID** | `52014` (`0xcb2e`) | `5201420` (`0x4f5e0c`) |
-| **Native Currency** | `ETN` (18 decimals) — kept visible | `ETN` (18 decimals) |
+| **Native Currency** | `ETN` (18 decimals) — hidden from UI (gas sponsorship only) | `ETN` (18 decimals) — hidden from UI |
 | **Primary RPCs** | `https://rpc.electroneum.com`<br>`https://rpc.ankr.com/electroneum` | `https://rpc.ankr.com/electroneum_testnet`<br>`https://api.electroneum.com` |
 | **Block Explorer** | `https://blockexplorer.electroneum.com` | `https://testnet-blockexplorer.electroneum.com` |
 | **Faucet** | N/A | `https://faucet.electroneum.com` |
@@ -231,7 +231,7 @@ Agents must always target the correct Electroneum Smart Chain network parameters
 
 ### Stablecoin Asset Policy
 - **Primary Rails**: Official **Hyperlane Warp Route** stablecoins (`USDC`, `USDT`, and future audited fiat/gold-backed stablecoins bridged via Hyperlane ISMs).
-- **Native Token**: Keep **`ETN`** visible in the token list and transaction history, while ensuring users **never need to hold ETN** to send stablecoins.
+- **Native Token (`ETN`)**: Kept **hidden completely from the user-facing UI** (portfolio, Send picker, Receive screen, Total Wallet Value) so users only see stablecoins and cannot accidentally send out leftover sponsored gas dust. `ETN` is managed strictly under the hood by `AscentGasVault.sol` and `RelayerService`.
 - **Legacy Tokens**: The `staging` addresses `eUSDT` (`0xD70B4b2e14cBA41fE011ea0c7021B6E64d960d87`) and `eUSDC` (`0x74d64C56926E3D758404600B4B6f3954F4216e51`) must be marked **legacy / read-only** (for users migrating existing balances), never as the default send/receive rail.
 - Always fetch token metadata and decimals dynamically or from a verified central registry — **never hardcode 6 vs 18 decimals inside transfer math**.
 
@@ -255,7 +255,7 @@ Agents must always target the correct Electroneum Smart Chain network parameters
 ### 5.3 Gasless Execution Guardrails (`AscentGasVault.sol` + Direct ERC-20 Transfers)
 - **No Smart Contract Touches User Stablecoins**: Never build a router contract requiring ERC-20 `approve()` allowances from users. Transfers are **direct ERC-20 `transfer()` calls** signed directly by the user's Openfort wallet.
 - **`AscentGasVault.sol` Safety**: Holds **only native `ETN`** funded by Ascent. Relayer calls `sponsorGas(userWallet, gasAmount, intentId)` (or `sponsorGasBatch(...)`) strictly gated by `onlyRelayer`, `maxGasPerDrip`, and `Pausable`.
-- **Atomic Sponsorship Verification**: Before dripping gas, NestJS must verify authenticated JWT, MongoDB rate limits, unique `intentId`, and sufficient on-chain stablecoin balance (`balanceOf(userWallet) >= totalRequired`). Always drip exact estimated max ETN gas for the pending transfer (never require users to hold ETN).
+- **Atomic Gas-Deficit Verification**: Before dripping gas, NestJS must verify authenticated JWT, MongoDB rate limits, unique `intentId`, and sufficient on-chain stablecoin balance (`balanceOf(userWallet) >= totalRequired`). Then check the wallet's on-chain `ETN` balance and drip **only the deficit** (`max(0, requiredGasWei - currentEtnBalance)`), skipping the vault transaction entirely (`status: "sufficient"`, `gasDripWei: "0"`) when the wallet already has enough `ETN` for the transfer.
 - **Signed-Pair Broadcast**: Sign both direct ERC-20 transfers (`nonce = N` to recipient, `nonce = N + 1` Service Fee in stablecoin to treasury) in memory and broadcast back-to-back through NestJS (`POST /relayer/broadcast-pair`) so a network drop cannot split principal and fee.
 - **RPC Protection**: Mobile clients **must never** hammer public Electroneum RPCs for prices or history. Route reads through cached NestJS endpoints backed by **MongoDB Atlas read replicas + Upstash Redis + Cloudflare Edge**.
 
@@ -284,6 +284,7 @@ Agents must always target the correct Electroneum Smart Chain network parameters
 - **No Client-Side Secrets**: Never put paid third-party API keys (e.g., CoinMarketCap, Gemini, Openfort secret keys, relayer private keys) in `EXPO_PUBLIC_*` variables. Proxy them through NestJS.
 - **Zero PII / Key Logging**: Never `console.log` wallet addresses paired with emails, OAuth tokens, private keys, Shield sessions, or full user objects.
 - **Mobile Dev-Mode Diagnostic Logging (`__DEV__`)**: Use `devLog`, `devWarn`, and `devError` from `mobile/utils/devLog.ts` (strictly gated by `__DEV__`) to emit necessary diagnostic context during local development while staying silent in production and honoring the Zero PII / Key Logging rule above.
+- **User-Friendly UI Errors**: Never display raw SDK, RPC, viem/ethers, stack-trace, JSON, or network exceptions in user-facing UI alerts/banners. Show calm, plain-English messages to users while logging the exact underlying error via `devError` in dev mode.
 - **Environment Hygiene**: Keep `.env` gitignored; maintain `.env.example` with empty placeholder keys only.
 - **Single-Purpose Libraries**: One QR library (`react-native-qrcode-svg`), one camera library (`expo-camera`), one blur library (`expo-blur`).
 - **100% Managed Cloud & Stateless NestJS + Fastify**: Organize backend cleanly by domain module (`Auth`, `OpenfortShield`, `Relayer`, `Indexer`, `PriceOracle`, `AiAgent`, `MiniApps`, `Contacts`, `Goals`, `OffRamp`) deployed on managed auto-scaling containers.
@@ -292,7 +293,7 @@ Agents must always target the correct Electroneum Smart Chain network parameters
 
 ## 6. Mandatory AI Agent Development Workflow & Execution Protocol
 
-Every AI coding agent working in this repository **must** follow these 6 rules without exception:
+Every AI coding agent working in this repository **must** follow these 7 rules without exception:
 
 ### 6.1 Always Ask Before Proceeding (Human-in-the-Loop Gate)
 - **Never** edit code, install/remove packages, create or switch git branches, run migrations, deploy services, or execute destructive commands without **first presenting the exact proposed steps and receiving explicit user approval**.
@@ -332,10 +333,17 @@ Before declaring **any** sub-step or phase complete, run and pass every applicab
   - `npm run build`
 - Never mark a task complete with failing checks, unverified edits, or silently bypassed lint/type errors.
 
-### 6.6 Mobile Dev-Mode Console Logging (`__DEV__` Only)
-- Whenever implementing or modifying mobile app flows (auth/Openfort lifecycle, active network/chain switching, API requests/responses, fee breakdowns, recipient resolution, gas sponsorship, transaction broadcasting, or error handling), **always** log necessary diagnostic data to the console in dev mode using `devLog`, `devWarn`, and `devError` from `mobile/utils/devLog.ts`.
+### 6.6 User-Friendly UI Errors & Mobile Dev-Mode Console Logging (`__DEV__` Only)
+- Always show **user-friendly, plain-English error messages** in UI alerts, banners, and inline states where needed — never expose raw SDK, RPC, ethers/viem, network, JSON, or hex errors (e.g., `code=INVALID_ARGUMENT`, `java.net.ConnectException`, `mismatch EIP-1559 gasPrice != maxFeePerGas`, or stack traces) to end users.
+- In dev mode, **always** log the **exact underlying error** (message, HTTP status, and safe diagnostic context) to the console using `devLog`, `devWarn`, and `devError` from `mobile/utils/devLog.ts`.
+- Whenever implementing or modifying mobile app flows (auth/Openfort lifecycle, active network/chain switching, API requests/responses, fee breakdowns, recipient resolution, gas sponsorship, transaction broadcasting, or error handling), emit safe diagnostic logs in dev mode.
 - All mobile diagnostic logs **must** be strictly gated behind `typeof __DEV__ !== "undefined" && __DEV__` so production builds emit zero debug logs.
 - **Never** log sensitive values even in dev mode: plaintext private keys, raw Bearer/OAuth access tokens, Shield secrets/encryption shares/session tokens, raw signed transaction hex (`principalSignedTx`, `feeSignedTx`), API secrets, or wallet addresses paired with emails/PII.
+
+### 6.7 Safe Area & System Navigation Bar Clearance
+- **No screen, bottom tab bar, modal, bottom sheet, or floating action dock may ever fall under phone native navigation bars** (Android 3-button or gesture navigation bar, iOS home indicator, or top status bars/notches).
+- Always wrap screens with `SafeAreaView` (with explicit `edges`) and/or apply `useSafeAreaInsets()` from `react-native-safe-area-context` (`paddingTop: Math.max(insets.top, ...)`, `paddingBottom: Math.max(insets.bottom, ...)`), with `<SafeAreaProvider>` mounted at the app root (`mobile/app/_layout.tsx`).
+- Avoid `position: "absolute"` bottom tab bars unless every tab screen explicitly reserves `tabBarHeight + insets.bottom` padding. Prefer letting React Navigation lay out screens cleanly above the safe-area-padded tab bar.
 
 ### Phase Instruction Index
 | Phase | Instruction File |

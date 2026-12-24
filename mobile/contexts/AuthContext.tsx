@@ -244,6 +244,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       walletStatus: walletHook.status,
       chainId: activeChain.id,
       hasActiveWallet: Boolean(walletHook.activeWallet?.address),
+      walletAddress: activeWalletAddress,
       walletsCount: walletHook.wallets.length,
       walletError: walletError?.message ?? null,
     });
@@ -256,6 +257,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [
     activeChain.id,
+    activeWalletAddress,
     isAuthenticated,
     isReady,
     walletError,

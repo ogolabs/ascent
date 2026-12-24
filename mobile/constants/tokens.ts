@@ -12,18 +12,7 @@ export const LEGACY_EUSDC_MAINNET =
 export const LEGACY_EUSDT_MAINNET =
   "0xD70B4b2e14cBA41fE011ea0c7021B6E64d960d87" as `0x${string}`;
 
-const ETN_TOKEN: Token = {
-  symbol: "ETN",
-  name: "Electroneum",
-  decimals: 18,
-  address: null,
-  icon: tokenIcons.ETN,
-  value: "",
-  amount: "",
-};
-
 export const MAINNET_TOKENS: Token[] = [
-  ETN_TOKEN,
   {
     symbol: "USDC",
     name: "USD Coin (Hyperlane)",
@@ -80,7 +69,7 @@ export function getTokensForNetwork(
     return MAINNET_TOKENS;
   }
 
-  const tokens: Token[] = [ETN_TOKEN];
+  const tokens: Token[] = [];
   const usdcAddr =
     testnetOverrides?.usdcAddress ?? process.env.EXPO_PUBLIC_TESTNET_USDC_ADDRESS;
   const usdtAddr =

@@ -118,9 +118,11 @@ export async function requestGasSponsorship(
 ): Promise<{
   duplicate: boolean;
   intentId: string;
-  status: "pending" | "dripped" | "failed";
+  status: "pending" | "dripped" | "sufficient" | "failed";
   txHash: string | null;
   gasDripWei: string;
+  requiredGasWei?: string;
+  availableGasWei?: string;
   serviceFeeBaseUnits: string;
 }> {
   const baseUrl = getApiBaseUrl();
@@ -153,9 +155,11 @@ export async function requestGasSponsorship(
   const result = (await response.json()) as {
     duplicate: boolean;
     intentId: string;
-    status: "pending" | "dripped" | "failed";
+    status: "pending" | "dripped" | "sufficient" | "failed";
     txHash: string | null;
     gasDripWei: string;
+    requiredGasWei?: string;
+    availableGasWei?: string;
     serviceFeeBaseUnits: string;
   };
   devLog("WalletAPI", "POST /relayer/sponsor-gas succeeded", {
@@ -163,6 +167,8 @@ export async function requestGasSponsorship(
     intentId: result.intentId,
     duplicate: result.duplicate,
     dripStatus: result.status,
+    gasDripWei: result.gasDripWei,
+    availableGasWei: result.availableGasWei ?? null,
     txHash: result.txHash,
   });
   return result;

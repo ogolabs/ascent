@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SendTokenFormProps } from "@/types/interfaces";
 import GradientButton from "@/components/GradientButton";
 import { formatAddress, formatTokenAmount } from "@/utils/walletUtils";
@@ -35,6 +36,7 @@ const SendTokenForm: React.FC<SendTokenFormProps> = ({
   error,
   isLoading,
 }) => {
+  const insets = useSafeAreaInsets();
   const [showQRScanner, setShowQRScanner] = useState(false);
 
   const isStablecoin = Boolean(selectedToken && selectedToken.symbol !== "ETN");
@@ -98,7 +100,10 @@ const SendTokenForm: React.FC<SendTokenFormProps> = ({
 
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
+          contentContainerStyle={{
+            flexGrow: 1,
+            paddingBottom: Math.max(insets.bottom, 24),
+          }}
         >
           {/* Token Selection */}
           <Text className="text-white mb-2 font-i_regular_400 text-sm">

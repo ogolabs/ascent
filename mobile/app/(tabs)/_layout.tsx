@@ -1,6 +1,6 @@
 import { Redirect, Tabs } from "expo-router";
 import React, { useEffect, useState } from "react";
-import { StatusBar, Platform, AppState } from "react-native";
+import { StatusBar, AppState } from "react-native";
 import Entypo from "@expo/vector-icons/Entypo";
 import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
@@ -8,7 +8,10 @@ import AntDesign from "@expo/vector-icons/AntDesign";
 import { AuthBoundary } from "@/contexts/AuthContext";
 import { FullScreenLoader } from "@/components/FullScreenLoader";
 import { ErrorScreen } from "@/components/ErrorScreen";
-import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
 import * as SecureStore from "expo-secure-store";
 import BiometricUnlockOverlay from "@/components/BiometricUnlockOverlay";
 import { useAppStateLock } from "@/hooks/useAppStateLock";
@@ -21,8 +24,6 @@ const COLORS = {
   inactive: "#669199",
   background: "#0F214D",
 } as const;
-
-const TAB_BAR_HEIGHT = Platform.select({ default: 80 });
 
 // Tab Configuration
 const TABS: TabConfig[] = [
@@ -51,9 +52,11 @@ const TABS: TabConfig[] = [
 ];
 
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
   const [isLocked, setIsLocked] = useState(false);
   const [, setIsInitialized] = useState(false);
   const { appStateVisible } = useAppStateLock();
+  const bottomInset = Math.max(insets.bottom, 12);
 
   useEffect(() => {
     const checkLockStatus = async () => {
@@ -95,7 +98,10 @@ export default function TabLayout() {
 
   if (isLocked) {
     return (
-      <SafeAreaView className="flex-1 bg-primary">
+      <SafeAreaView
+        edges={["top", "bottom", "left", "right"]}
+        className="flex-1 bg-primary"
+      >
         <BiometricUnlockOverlay onUnlock={() => setIsLocked(false)} />
       </SafeAreaView>
     );
@@ -116,12 +122,11 @@ export default function TabLayout() {
             tabBarInactiveTintColor: COLORS.inactive,
             tabBarStyle: {
               backgroundColor: COLORS.background,
-              height: TAB_BAR_HEIGHT,
-              position: "absolute",
-              bottom: 0,
-              left: 0,
-              right: 0,
+              height: 64 + bottomInset,
+              paddingBottom: bottomInset,
+              paddingTop: 8,
               borderTopWidth: 0,
+              elevation: 0,
             },
             tabBarLabelStyle: {
               fontSize: 12,

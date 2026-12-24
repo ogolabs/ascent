@@ -100,7 +100,10 @@ export default function Receive() {
   };
 
   return (
-    <SafeAreaView className="flex-1 pt-4 px-4 bg-primary">
+    <SafeAreaView
+      edges={["top", "bottom", "left", "right"]}
+      className="flex-1 pt-4 px-4 bg-primary"
+    >
       {/* Header */}
       <View className="flex-row items-center justify-between pt-2 pb-4">
         <TouchableOpacity
@@ -123,11 +126,13 @@ export default function Receive() {
           collapsable={false}
           className="w-full items-center rounded-3xl px-5 py-6 bg-primary"
         >
-          <Image
-            source={require("../../assets/images/full-logo-white.png")}
-            className="w-36 h-10 mb-3"
-            resizeMode="contain"
-          />
+          <View className="w-48 h-14 overflow-hidden items-center justify-center mb-2">
+            <Image
+              source={require("../../assets/images/full-logo-white.png")}
+              style={{ width: 180, height: 180 }}
+              resizeMode="contain"
+            />
+          </View>
 
           <Text className="text-xs text-grey-100 font-i_regular_400 mb-4">
             {activeChain.name} ({activeChain.id})
@@ -173,11 +178,9 @@ export default function Receive() {
           </View>
 
           <Text className="text-grey-100 text-xs font-i_regular_400 text-center leading-5 px-2">
-            Only send Hyperlane <Text className="text-white">USDC</Text>,{" "}
-            <Text className="text-white">USDT</Text>, or native{" "}
-            <Text className="text-white">ETN</Text> on {activeChain.name} (
-            {activeChain.id}). Sending unsupported assets may cause permanent
-            loss.
+            Only send Hyperlane <Text className="text-white">USDC</Text> or{" "}
+            <Text className="text-white">USDT</Text> on {activeChain.name}.
+            Sending unsupported assets may cause permanent loss.
           </Text>
         </View>
 

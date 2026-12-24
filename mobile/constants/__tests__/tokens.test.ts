@@ -25,9 +25,8 @@ describe("Hyperlane token registry", () => {
     expect(eUsdt?.isLegacy).toBe(true);
   });
 
-  it("switches cleanly between mainnet and testnet tokens", () => {
+  it("switches cleanly between mainnet and testnet tokens without exposing ETN", () => {
     expect(getTokensForNetwork("mainnet").map((t) => t.symbol)).toEqual([
-      "ETN",
       "USDC",
       "USDT",
       "eUSDC",
@@ -38,7 +37,7 @@ describe("Hyperlane token registry", () => {
       getTokensForNetwork("testnet", {
         usdcAddress: "0x1111111111111111111111111111111111111111",
       }).map((t) => t.symbol)
-    ).toEqual(["ETN", "tUSDC"]);
+    ).toEqual(["tUSDC"]);
   });
 
   it("maps wrapped/testnet symbols and computes USD values via PriceOracleResponse", () => {

@@ -20,7 +20,54 @@ import {
 } from "@/utils/feeCalculator";
 
 const NATIVE_TRANSFER_GAS_LIMIT = 25_000n;
-const ERC20_TRANSFER_GAS_LIMIT = 80_000n;
+const ERC20_TRANSFER_GAS_LIMIT = 70_000n;
+
+function toFriendlyTransferError(rawMessage: string): string {
+  const lower = rawMessage.toLowerCase();
+  if (lower.includes("reject") || lower.includes("cancel") || lower.includes("denied")) {
+    return "Transfer was cancelled.";
+  }
+  if (lower.includes("biometric")) {
+    return "Biometric verification is required to send.";
+  }
+  if (lower.includes("insufficient")) {
+    return "Insufficient balance to complete this transfer.";
+  }
+  if (lower.includes("rate limit") || lower.includes("429") || lower.includes("too many")) {
+    return "Too many requests right now. Please wait a moment and try again.";
+  }
+  if (
+    lower.includes("network") ||
+    lower.includes("fetch failed") ||
+    lower.includes("connectexception") ||
+    lower.includes("timeout") ||
+    lower.includes("econnrefused")
+  ) {
+    return "We couldn't reach Ascent servers. Please check your connection and try again.";
+  }
+  if (
+    lower.includes("treasury") ||
+    lower.includes("not configured") ||
+    lower.includes("temporarily paused") ||
+    lower.includes("503")
+  ) {
+    return "Transfers are temporarily unavailable. Please try again shortly.";
+  }
+  if (
+    lower.includes("invalid_argument") ||
+    lower.includes("eip-1559") ||
+    lower.includes("maxfeepergas") ||
+    lower.includes("nonce") ||
+    lower.includes("revert") ||
+    lower.includes("gas") ||
+    lower.includes("0x") ||
+    rawMessage.includes("{") ||
+    rawMessage.length > 140
+  ) {
+    return "We couldn't complete your transfer right now. Please try again.";
+  }
+  return rawMessage || "We couldn't complete your transfer right now. Please try again.";
+}
 
 function buildIntentId(): string {
   return `ascent-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
@@ -336,18 +383,36 @@ export const useTokenTransfer = () => {
           status: sponsorship.status,
           txHash: sponsorship.txHash,
           gasDripWei: sponsorship.gasDripWei,
+          availableGasWei: sponsorship.availableGasWei ?? null,
         });
 
         // Step 2: Sign direct ERC-20 transfer pair locally in memory
         const publicClient = createPublicClientInstance();
-        const [pendingNonce, gasPrice] = await Promise.all([
+        const [pendingNonce, gasPrice, feesPerGas] = await Promise.all([
           publicClient.getTransactionCount({
             address: fromAddress,
             blockTag: "pending",
           }),
           publicClient.getGasPrice(),
+          publicClient.estimateFeesPerGas().catch(() => null),
         ]);
         const bufferedGasPrice = (gasPrice * 115n) / 100n;
+        const gasBudgetWei = BigInt(
+          sponsorship.availableGasWei ??
+            sponsorship.requiredGasWei ??
+            sponsorship.gasDripWei
+        );
+        const maxAffordableGasPrice =
+          gasBudgetWei > 0n
+            ? gasBudgetWei / (ERC20_TRANSFER_GAS_LIMIT * 2n)
+            : 0n;
+        const txGasPrice =
+          maxAffordableGasPrice > 0n && bufferedGasPrice > maxAffordableGasPrice
+            ? maxAffordableGasPrice
+            : bufferedGasPrice;
+        const rawPriorityFee = feesPerGas?.maxPriorityFeePerGas ?? gasPrice;
+        const txPriorityFee =
+          rawPriorityFee > txGasPrice ? txGasPrice : rawPriorityFee;
 
         const principalData = encodeFunctionData({
           abi: ERC20ABI,
@@ -373,11 +438,13 @@ export const useTokenTransfer = () => {
             {
               from: fromAddress,
               to: tokenAddress,
+              type: "0x2",
               data: principalData,
               value: "0x0",
               nonce: toHex(pendingNonce),
               gas: toHex(ERC20_TRANSFER_GAS_LIMIT),
-              gasPrice: toHex(bufferedGasPrice),
+              maxFeePerGas: toHex(txGasPrice),
+              maxPriorityFeePerGas: toHex(txPriorityFee),
               chainId: toHex(activeChain.id),
             },
           ],
@@ -389,11 +456,13 @@ export const useTokenTransfer = () => {
             {
               from: fromAddress,
               to: tokenAddress,
+              type: "0x2",
               data: feeData,
               value: "0x0",
               nonce: toHex(pendingNonce + 1),
               gas: toHex(ERC20_TRANSFER_GAS_LIMIT),
-              gasPrice: toHex(bufferedGasPrice),
+              maxFeePerGas: toHex(txGasPrice),
+              maxPriorityFeePerGas: toHex(txPriorityFee),
               chainId: toHex(activeChain.id),
             },
           ],
@@ -437,9 +506,7 @@ export const useTokenTransfer = () => {
           symbol: selectedToken.symbol,
           message,
         });
-        const friendly = message.toLowerCase().includes("reject")
-          ? "Transaction was cancelled."
-          : message;
+        const friendly = toFriendlyTransferError(message);
         setError(friendly);
         return { success: false, error: friendly };
       } finally {
