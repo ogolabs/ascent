@@ -15,6 +15,10 @@
     "backend:lint": "npm --prefix backend run lint",
     "backend:typecheck": "npm --prefix backend run typecheck",
     "backend:test": "npm --prefix backend run test",
-    "backend:build": "npm --prefix backend run build"
+    "backend:build": "npm --prefix backend run build",
+    "backend:openapi": "npm --prefix backend run openapi:export",
+    "contracts:install": "npm --prefix contracts install",
+    "contracts:build": "forge build --root contracts",
+    "contracts:test": "forge test --root contracts -vv"
   }
 }

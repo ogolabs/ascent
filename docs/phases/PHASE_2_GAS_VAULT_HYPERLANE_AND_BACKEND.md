@@ -29,6 +29,16 @@ Read the latest official documentation **and** AI/LLM guide docs before coding:
 
 ---
 
+### Verified Live Hyperlane Contracts (Electroneum Mainnet `52014`)
+- **USDC Warp Route** (`EvmHypSynthetic`, 6 dec): `0x3187deAd7A2Bd6770F5Fe81495D1B715926AAe6e` (Ethereum `1`, Base `8453`, Avalanche `43114`)
+- **USDT Warp Route** (`EvmHypSynthetic`, 6 dec): `0x48E722f1458b253c2FB0E573F939318D7Dbd54e7` (Ethereum `1`)
+- **Mailbox**: `0x3a464f746D23Ab22155710f44dB16dcA53e0775E`
+- **Interchain Gas Paymaster**: `0x1A41a365A693b6A7aED1a46316097d290f569F22`
+- **Storage Gas Oracle**: `0xcDD89f19b2d00DCB9510BB3fBd5eCeCa761fe5Ab`
+- **Interchain Account Router V3**: `0x031a42ee1eca5Cb3a5E2aB8CF93c1199413F1689`
+
+---
+
 ## Strict Scope Boundaries
 
 ### In Scope

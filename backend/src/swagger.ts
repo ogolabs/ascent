@@ -4,9 +4,9 @@ export function buildSwaggerConfig() {
   return new DocumentBuilder()
     .setTitle("Ascent Wallet API")
     .setDescription(
-      "Ethical, gasless, self-custodial stablecoin super-app backend on Electroneum Smart Chain (52014 / 5201420). Powered by NestJS + Fastify + MongoDB Atlas + Openfort Managed Cloud."
+      "Ethical, gasless, self-custodial stablecoin super-app backend on Electroneum Smart Chain (52014 / 5201420). Powered by NestJS + Fastify + MongoDB Atlas + Openfort Managed Cloud + Hyperlane."
     )
-    .setVersion("0.1.0")
+    .setVersion("0.2.0")
     .addBearerAuth(
       {
         type: "http",
@@ -17,11 +17,30 @@ export function buildSwaggerConfig() {
       },
       "openfort-bearer"
     )
+    .addApiKey(
+      {
+        type: "apiKey",
+        in: "header",
+        name: "x-indexer-secret",
+        description: "Shared secret for Google Cloud Scheduler POST /indexer/tick",
+      },
+      "indexer-secret"
+    )
     .addTag("Health", "Service health and readiness probes")
     .addTag(
       "Openfort Shield",
       "Authenticated Shield encryption sessions for Automatic Recovery"
     )
     .addTag("Auth", "User profile sync and account metadata")
+    .addTag("Price Oracle", "Cached USD token prices (Upstash Redis / fallback)")
+    .addTag(
+      "Relayer",
+      "Gasless ETN sponsorship via AscentGasVault & signed-pair broadcast"
+    )
+    .addTag(
+      "Hyperlane",
+      "5-pillar Hyperlane Warp Routes, quotes, status, payment links & ICA V3"
+    )
+    .addTag("Indexer", "Confirmed transaction history & Cloud Scheduler tick")
     .build();
 }

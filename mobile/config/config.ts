@@ -1,19 +1,20 @@
 import { createPublicClient, http, custom, createWalletClient } from "viem";
-import { electroneum } from "viem/chains";
+import { getActiveChain } from "@/constants/chains";
 
 export const createWalletClientInstance = async (provider: any) => {
   return createWalletClient({
-    chain: electroneum,
+    chain: getActiveChain(),
     transport: custom(provider),
   });
 };
 
 export const createPublicClientInstance = () => {
+  const activeChain = getActiveChain();
   return createPublicClient({
     batch: {
-      multicall: true, 
+      multicall: true,
     },
-    chain: electroneum,
-    transport: http(),
+    chain: activeChain,
+    transport: http(activeChain.rpcUrls.default.http[0]),
   });
 };
