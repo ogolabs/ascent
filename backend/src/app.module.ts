@@ -4,6 +4,7 @@ import { MongooseModule } from "@nestjs/mongoose";
 import { AuthModule } from "./auth/auth.module";
 import { BlockchainModule } from "./blockchain/blockchain.module";
 import { CacheModule } from "./cache/cache.module";
+import { ContactsModule } from "./contacts/contacts.module";
 import { validateEnv } from "./config/env.schema";
 import { HealthController } from "./health/health.controller";
 import { HyperlaneModule } from "./hyperlane/hyperlane.module";
@@ -40,6 +41,7 @@ import { RelayerModule } from "./relayer/relayer.module";
     OpenfortModule,
     OpenfortShieldModule,
     AuthModule,
+    ContactsModule,
     PriceOracleModule,
     HyperlaneModule,
     RelayerModule,

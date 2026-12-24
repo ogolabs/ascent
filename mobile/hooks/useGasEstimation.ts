@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { formatUnits, parseUnits, encodeFunctionData, Address } from "viem";
+import { formatUnits, parseUnits } from "viem";
 import { Token } from "@/types/interfaces";
-import ERC20ABI from "@/constants/ERC20ABI.json";
 import { DEFAULT_GAS_ESTIMATE } from "@/constants/blockchain";
 
 export const useGasEstimation = (
@@ -11,84 +10,37 @@ export const useGasEstimation = (
   amount: string,
   walletAddress: `0x${string}` | undefined
 ) => {
-  const [gasEstimate, setGasEstimate] = useState(DEFAULT_GAS_ESTIMATE);
+  const [nativeGasEstimate, setNativeGasEstimate] = useState(
+    DEFAULT_GAS_ESTIMATE
+  );
   const [isEstimating, setIsEstimating] = useState(false);
 
+  const isSponsored = Boolean(selectedToken && selectedToken.symbol !== "ETN");
+
   const estimateGas = useCallback(async (): Promise<string> => {
-    if (!selectedToken || !recipientAddress || !amount || !walletAddress || !wallet) {
+    if (!selectedToken || selectedToken.symbol !== "ETN") {
+      return "0.00";
+    }
+    if (!recipientAddress || !amount || !walletAddress || !wallet) {
       return DEFAULT_GAS_ESTIMATE;
     }
 
     setIsEstimating(true);
     try {
       const provider = await wallet.getProvider();
-
-      if (selectedToken.symbol === "ETN") {
-        try {
-          const gas = await provider.request({
-            method: "eth_estimateGas",
-            params: [
-              {
-                from: walletAddress,
-                to: recipientAddress,
-                value: `0x${parseUnits(amount, selectedToken.decimals).toString(16)}`,
-              },
-            ],
-          });
-          const gasPrice = await provider.request({ method: "eth_gasPrice" });
-          return formatUnits(BigInt(gas) * BigInt(gasPrice), 18);
-        } catch {
-          const gas = await provider.request({
-            method: "eth_estimateGas",
-            params: [
-              {
-                to: recipientAddress,
-                value: `0x${parseUnits(amount, selectedToken.decimals).toString(16)}`,
-              },
-            ],
-          });
-          const gasPrice = await provider.request({ method: "eth_gasPrice" });
-          return formatUnits(BigInt(gas) * BigInt(gasPrice), 18);
-        }
-      } else {
-        const data = encodeFunctionData({
-          abi: ERC20ABI,
-          functionName: "transfer",
-          args: [
-            recipientAddress as Address,
-            parseUnits(amount, selectedToken.decimals),
-          ],
-        });
-
-        try {
-          const gas = await provider.request({
-            method: "eth_estimateGas",
-            params: [
-              {
-                from: walletAddress,
-                to: selectedToken.address,
-                data,
-              },
-            ],
-          });
-          const gasPrice = await provider.request({ method: "eth_gasPrice" });
-          return formatUnits(BigInt(gas) * BigInt(gasPrice), 18);
-        } catch {
-          const gas = await provider.request({
-            method: "eth_estimateGas",
-            params: [
-              {
-                to: selectedToken.address,
-                data,
-              },
-            ],
-          });
-          const gasPrice = await provider.request({ method: "eth_gasPrice" });
-          return formatUnits(BigInt(gas) * BigInt(gasPrice), 18);
-        }
-      }
-    } catch (err) {
-      console.error("Gas estimation error:", err);
+      const gas = await provider.request({
+        method: "eth_estimateGas",
+        params: [
+          {
+            from: walletAddress,
+            to: recipientAddress,
+            value: `0x${parseUnits(amount, selectedToken.decimals).toString(16)}`,
+          },
+        ],
+      });
+      const gasPrice = await provider.request({ method: "eth_gasPrice" });
+      return formatUnits(BigInt(gas) * BigInt(gasPrice), 18);
+    } catch {
       return DEFAULT_GAS_ESTIMATE;
     } finally {
       setIsEstimating(false);
@@ -96,7 +48,7 @@ export const useGasEstimation = (
   }, [amount, recipientAddress, selectedToken, wallet, walletAddress]);
 
   useEffect(() => {
-    if (!amount || !selectedToken || !recipientAddress) {
+    if (isSponsored || !amount || !selectedToken || !recipientAddress) {
       return;
     }
 
@@ -104,14 +56,19 @@ export const useGasEstimation = (
     void (async () => {
       const estimate = await estimateGas();
       if (!cancelled) {
-        setGasEstimate(estimate);
+        setNativeGasEstimate(estimate);
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [amount, selectedToken, recipientAddress, estimateGas]);
+  }, [amount, estimateGas, isSponsored, recipientAddress, selectedToken]);
 
-  return { gasEstimate, isEstimating, estimateGas };
+  return {
+    gasEstimate: isSponsored ? "0.00" : nativeGasEstimate,
+    isEstimating: isSponsored ? false : isEstimating,
+    isSponsored,
+    estimateGas,
+  };
 };

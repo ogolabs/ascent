@@ -20,6 +20,7 @@ import {
 import { getActiveChain } from "@/constants/chains";
 import { syncUserWithBackend } from "@/services/authApi";
 import { getOpenfortConfig } from "@/services/openfortConfig";
+import { devError, devLog, devWarn } from "@/utils/devLog";
 import {
   extractLinkedOAuthProviders,
   normalizeOpenfortUser,
@@ -44,7 +45,10 @@ export type WalletLifecycleStatus =
 export interface EmbeddedWallet {
   address: `0x${string}`;
   getProvider: () => Promise<{
-    request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
+    request: (args: {
+      method: string;
+      params?: readonly unknown[] | object;
+    }) => Promise<unknown>;
   }>;
 }
 
@@ -58,6 +62,7 @@ export interface AuthContextValue {
   walletStatus: WalletLifecycleStatus;
   isWalletBusy: boolean;
   walletError: Error | null;
+  getAccessToken: () => Promise<string | null>;
   signInWithOAuth: (provider: "google" | "apple") => Promise<void>;
   linkOAuthProvider: (provider: "google" | "apple") => Promise<void>;
   ensureWalletReady: () => Promise<void>;
@@ -78,6 +83,7 @@ const defaultAuthContext: AuthContextValue = {
   walletStatus: "disconnected",
   isWalletBusy: false,
   walletError: null,
+  getAccessToken: async () => null,
   signInWithOAuth: async () => {
     throw new Error(MISSING_ENV_MESSAGE);
   },
@@ -182,9 +188,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     try {
       if (walletHook.wallets.length === 0) {
+        devLog("Auth", "Creating embedded EOA wallet", {
+          chainId: activeChain.id,
+        });
         await walletHook.create({
           accountType: AccountTypeEnum.EOA,
           recoveryMethod: "automatic",
+          chainId: activeChain.id,
+        });
+        devLog("Auth", "Embedded EOA wallet created", {
           chainId: activeChain.id,
         });
       } else {
@@ -192,13 +204,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!existingAddress.startsWith("0x")) {
           throw new Error("Existing wallet address is invalid.");
         }
+        devLog("Auth", "Activating existing embedded wallet", {
+          chainId: activeChain.id,
+          walletCount: walletHook.wallets.length,
+        });
         await walletHook.setActive({
           address: existingAddress as `0x${string}`,
           chainId: activeChain.id,
           recoveryMethod: "automatic",
         });
+        devLog("Auth", "Embedded wallet activated", {
+          chainId: activeChain.id,
+        });
       }
     } catch (err) {
+      const errorMessage =
+        err instanceof Error
+          ? err.message
+          : "Failed to set up your wallet. Please try again.";
+      devError("Auth", "Wallet provisioning/recovery failed", {
+        chainId: activeChain.id,
+        walletStatus: walletHook.status,
+        message: errorMessage,
+      });
       setManualWalletError(
         err instanceof Error
           ? err
@@ -208,6 +236,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       provisioningRef.current = false;
     }
   }, [activeChain.id, isAuthenticated, isReady, openfortUser, walletHook]);
+
+  useEffect(() => {
+    devLog("Auth", "Auth/wallet state changed", {
+      isReady,
+      isAuthenticated,
+      walletStatus: walletHook.status,
+      chainId: activeChain.id,
+      hasActiveWallet: Boolean(walletHook.activeWallet?.address),
+    });
+  }, [
+    activeChain.id,
+    isAuthenticated,
+    isReady,
+    walletHook.activeWallet?.address,
+    walletHook.status,
+  ]);
 
   useEffect(() => {
     if (!isReady || !isAuthenticated || !openfortUser) {
@@ -243,7 +287,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     void (async () => {
       const accessToken = await getAccessToken();
-      await syncUserWithBackend({
+      const result = await syncUserWithBackend({
         apiUrl: openfortConfig.apiUrl,
         accessToken,
         walletAddress: walletHook.activeWallet.address,
@@ -253,6 +297,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         avatarUrl: openfortUser.image,
         linkedProviders: extractLinkedOAuthProviders(user),
       });
+      if (result.synced) {
+        devLog("Auth", "Backend user sync succeeded", {
+          chainId: activeChain.id,
+        });
+      } else if (result.skipped) {
+        devWarn("Auth", "Backend user sync skipped", {
+          chainId: activeChain.id,
+        });
+      } else {
+        devWarn("Auth", "Backend user sync failed", {
+          chainId: activeChain.id,
+          error: result.error,
+        });
+      }
     })();
   }, [
     activeChain.id,
@@ -266,12 +324,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signInWithOAuth = useCallback(
     async (provider: "google" | "apple") => {
+      devLog("Auth", "Starting OAuth sign-in", { provider });
       const redirectTo = Linking.createURL("/");
       const result = await initOAuth({
         provider: toOpenfortProvider(provider),
         redirectTo,
       });
       if (result.error) {
+        devError("Auth", "OAuth sign-in failed", {
+          provider,
+          message: result.error.message || "Sign-in failed.",
+        });
         throw new Error(result.error.message || "Sign-in failed.");
       }
     },
@@ -280,12 +343,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const linkOAuthProvider = useCallback(
     async (provider: "google" | "apple") => {
+      devLog("Auth", "Starting OAuth account link", { provider });
       const redirectTo = Linking.createURL("/");
       const result = await linkOauth({
         provider: toOpenfortProvider(provider),
         redirectTo,
       });
       if (result.error) {
+        devError("Auth", "OAuth account link failed", {
+          provider,
+          message: result.error.message || "Account linking failed.",
+        });
         throw new Error(result.error.message || "Account linking failed.");
       }
     },
@@ -293,10 +361,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const exportPrivateKey = useCallback(async () => {
+    devLog("Auth", "Exporting private key via biometric flow");
     return walletHook.exportPrivateKey();
   }, [walletHook]);
 
   const logout = useCallback(async () => {
+    devLog("Auth", "Signing out");
     syncedKeyRef.current = null;
     setManualWalletError(null);
     await signOut();
@@ -313,6 +383,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       walletStatus,
       isWalletBusy,
       walletError,
+      getAccessToken,
       signInWithOAuth,
       linkOAuthProvider,
       ensureWalletReady,
@@ -323,6 +394,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       embeddedWallets,
       ensureWalletReady,
       exportPrivateKey,
+      getAccessToken,
       isOAuthLoading,
       isReady,
       isSigningOut,

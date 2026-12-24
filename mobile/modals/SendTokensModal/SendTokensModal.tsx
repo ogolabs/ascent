@@ -1,21 +1,20 @@
-import React, { useState, useEffect } from "react";
-import {
-  Modal,
-  Linking,
-} from "react-native";
-import { BlurView } from 'expo-blur';
+import React, { useEffect, useState } from "react";
+import { Linking, Modal } from "react-native";
+import { BlurView } from "expo-blur";
+import { useQuery } from "@tanstack/react-query";
+import { router } from "expo-router";
 import { useAuth, useEmbeddedWallet } from "@/contexts/AuthContext";
-import { SendTokensModalProps, Token, WalletAccount } from "@/types/interfaces";
-import { validateAddress } from "@/utils/walletUtils";
+import { SendTokensModalProps, Token } from "@/types/interfaces";
 import { ELECTRONEUM_EXPLORER } from "@/constants/blockchain";
+import { useGasEstimation } from "@/hooks/useGasEstimation";
+import { useTokenBalances } from "@/hooks/useTokenBalances";
+import { useTokenTransfer } from "@/hooks/useTokenTransfer";
+import { fetchRecentContacts, resolveContact } from "@/services/walletApi";
+import { computeMaxSendableInput } from "@/utils/feeCalculator";
 import SuccessScreen from "./SuccessScreen";
 import TransactionPreview from "./TransactionPreview";
 import SendTokenForm from "./SendTokenForm";
 import TokenSelector from "./TokenSelector";
-import { useGasEstimation } from "@/hooks/useGasEstimation";
-import { useTokenBalances } from "@/hooks/useTokenBalances";
-import { useTokenTransfer } from "@/hooks/useTokenTransfer";
-import { router } from "expo-router";
 
 interface ExtendedSendTokensModalProps extends SendTokensModalProps {
   initialRecipientAddress?: string;
@@ -24,90 +23,163 @@ interface ExtendedSendTokensModalProps extends SendTokensModalProps {
 const SendTokensModal: React.FC<ExtendedSendTokensModalProps> = ({
   visible,
   onClose,
-  navigation,
   initialRecipientAddress = "",
 }) => {
-  const { user } = useAuth();
+  const { user, getAccessToken } = useAuth();
   const { wallets } = useEmbeddedWallet();
   const wallet = wallets[0];
 
-  // State management
   const [selectedToken, setSelectedToken] = useState<Token | null>(null);
   const [showTokenSelector, setShowTokenSelector] = useState(false);
-  const [recipientAddress, setRecipientAddress] = useState("");
+  const [recipientInput, setRecipientInput] = useState("");
+  const [resolvedAddress, setResolvedAddress] = useState<string | null>(null);
+  const [resolvedLabel, setResolvedLabel] = useState<string | undefined>(
+    undefined
+  );
+  const [isResolvingRecipient, setIsResolvingRecipient] = useState(false);
   const [amount, setAmount] = useState("");
+  const [feeInclusive, setFeeInclusive] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
 
-  // Get wallet address
   const walletAccount = user?.linked_accounts.find(
     (account) => account.type === "wallet"
-  ) as WalletAccount | undefined;
+  );
   const walletAddress = walletAccount?.address as `0x${string}` | undefined;
 
-  // Custom hooks
   const { data: tokenData, isLoading } = useTokenBalances(walletAddress);
+  const { data: recentRecipients = [] } = useQuery({
+    queryKey: ["recentContacts", walletAddress],
+    enabled: visible && Boolean(walletAddress),
+    staleTime: 60_000,
+    queryFn: async () => fetchRecentContacts(await getAccessToken()),
+  });
 
-  // Derived values avoid cascading setState inside effects
-  const effectiveSelectedToken = selectedToken ?? tokenData?.tokens?.[0] ?? null;
-  const effectiveRecipientAddress =
-    recipientAddress || (visible ? initialRecipientAddress : "");
+  // Prefer canonical USDC/USDT over ETN when opening send modal
+  const defaultToken =
+    tokenData?.tokens?.find((t) => t.isHyperlane) ??
+    tokenData?.tokens?.[0] ??
+    null;
+  const effectiveSelectedToken = selectedToken ?? defaultToken;
+  const effectiveRecipientInput =
+    recipientInput || (visible ? initialRecipientAddress : "");
+
+  useEffect(() => {
+    const trimmed = effectiveRecipientInput.trim();
+    if (!trimmed) {
+      const t = setTimeout(() => {
+        setResolvedAddress(null);
+        setResolvedLabel(undefined);
+        setIsResolvingRecipient(false);
+      }, 0);
+      return () => clearTimeout(t);
+    }
+
+    if (/^0x[a-fA-F0-9]{40}$/.test(trimmed)) {
+      const t = setTimeout(() => {
+        setResolvedAddress(trimmed.toLowerCase());
+        setResolvedLabel(undefined);
+        setIsResolvingRecipient(false);
+      }, 0);
+      return () => clearTimeout(t);
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      void (async () => {
+        setIsResolvingRecipient(true);
+        try {
+          const token = await getAccessToken();
+          const result = await resolveContact(token, trimmed);
+          if (cancelled) return;
+          if (result.found && result.walletAddress) {
+            setResolvedAddress(result.walletAddress);
+            setResolvedLabel(
+              result.handle ? `@${result.handle}` : result.name
+            );
+          } else {
+            setResolvedAddress(null);
+            setResolvedLabel(undefined);
+          }
+        } catch {
+          if (!cancelled) {
+            setResolvedAddress(null);
+            setResolvedLabel(undefined);
+          }
+        } finally {
+          if (!cancelled) {
+            setIsResolvingRecipient(false);
+          }
+        }
+      })();
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [effectiveRecipientInput, getAccessToken]);
 
   const { gasEstimate, isEstimating } = useGasEstimation(
     wallet,
     effectiveSelectedToken,
-    effectiveRecipientAddress,
+    resolvedAddress ?? "",
     amount,
     walletAddress
   );
+
   const {
+    feeConfig,
     isSending,
     txHash,
+    serviceFeeHash,
+    lastFeeBreakdown,
     error,
     sendTransaction,
     resetTransfer,
+    getFeeBreakdown,
   } = useTokenTransfer();
 
-  // Validate platform fee address on mount
-  useEffect(() => {
-    if (visible && !process.env.EXPO_PUBLIC_PLATFORM_FEE_ADDRESS) {
-      console.warn('EXPO_PUBLIC_PLATFORM_FEE_ADDRESS not configured');
-    }
-  }, [visible]);
+  const liveFeeBreakdown = getFeeBreakdown(
+    effectiveSelectedToken,
+    amount,
+    gasEstimate,
+    feeInclusive
+  );
 
   const handleClose = () => {
     setSelectedToken(null);
-    setRecipientAddress("");
+    setRecipientInput("");
+    setResolvedAddress(null);
+    setResolvedLabel(undefined);
     setAmount("");
+    setFeeInclusive(false);
     setShowTokenSelector(false);
     setShowPreview(false);
     resetTransfer();
     onClose();
   };
 
+  const handleMaxPress = () => {
+    if (!effectiveSelectedToken) return;
+    const maxInput = computeMaxSendableInput(effectiveSelectedToken.balance);
+    setAmount(maxInput);
+    if (effectiveSelectedToken.symbol !== "ETN") {
+      setFeeInclusive(true);
+    }
+  };
+
   const handlePreviewTransaction = () => {
-    if (!effectiveSelectedToken || !effectiveRecipientAddress || !amount) {
+    if (!effectiveSelectedToken || !resolvedAddress || !amount) {
       return;
     }
-
-    if (!validateAddress(effectiveRecipientAddress)) {
-      return;
-    }
-
-    // Check if platform fee address is configured
-    if (!process.env.EXPO_PUBLIC_PLATFORM_FEE_ADDRESS) {
-      console.error("Platform fee address not configured");
-      return;
-    }
-
     setShowPreview(true);
   };
 
   const handleConfirmTransaction = async () => {
-    if (!effectiveSelectedToken) return;
+    if (!effectiveSelectedToken || !resolvedAddress) return;
 
-    // Get user balance for validation
-    const userBalance = tokenData?.tokens.find(t => 
-      effectiveSelectedToken.symbol === "ETN" 
+    const userBalance = tokenData?.tokens.find((t) =>
+      effectiveSelectedToken.symbol === "ETN"
         ? t.symbol === "ETN"
         : t.address === effectiveSelectedToken.address
     )?.balance;
@@ -115,47 +187,34 @@ const SendTokensModal: React.FC<ExtendedSendTokensModalProps> = ({
     const result = await sendTransaction(
       wallet,
       effectiveSelectedToken,
-      effectiveRecipientAddress,
+      resolvedAddress,
       amount,
       gasEstimate,
-      userBalance
+      userBalance,
+      feeInclusive
     );
 
-    // Stay in preview mode if transaction failed
     if (!result.success) {
       setShowPreview(true);
     } else {
       setShowPreview(false);
     }
-    // If successful, the txHash state will be set and UI will show success screen
   };
 
   const handleViewOnExplorer = () => {
     if (txHash) {
-      Linking.openURL(`${ELECTRONEUM_EXPLORER}${txHash}`);
+      void Linking.openURL(`${ELECTRONEUM_EXPLORER}${txHash}`);
     }
   };
 
-  // Updated handleGoBack with conditional routing
   const handleGoBack = () => {
-    // Reset all state
-    setSelectedToken(null);
-    setRecipientAddress("");
-    setAmount("");
-    setShowTokenSelector(false);
-    setShowPreview(false);
-    resetTransfer();
-
-    // Route based on token type
-    if (effectiveSelectedToken?.symbol === "ETN") {
+    const tokenSymbol = effectiveSelectedToken?.symbol;
+    handleClose();
+    if (tokenSymbol === "ETN") {
       router.push("/(wallet)/native-token-transactions");
     } else {
-      // For ERC20 stablecoins and other tokens
       router.push("/(wallet)/token-transactions");
     }
-
-    // Also close the modal
-    onClose();
   };
 
   return (
@@ -165,18 +224,20 @@ const SendTokensModal: React.FC<ExtendedSendTokensModalProps> = ({
       animationType="slide"
       onRequestClose={handleClose}
     >
-      {/* Blur Background */}
-      <BlurView 
-        intensity={100} 
+      <BlurView
+        intensity={100}
         tint="dark"
-        style={{ flex: 1, justifyContent: 'flex-end' }}
+        style={{ flex: 1, justifyContent: "flex-end" }}
       >
-        {txHash ? (
+        {txHash && effectiveSelectedToken && resolvedAddress ? (
           <SuccessScreen
             amount={amount}
-            selectedToken={effectiveSelectedToken!}
-            recipientAddress={effectiveRecipientAddress}
+            selectedToken={effectiveSelectedToken}
+            recipientAddress={resolvedAddress}
+            recipientLabel={resolvedLabel}
             txHash={txHash}
+            serviceFeeHash={serviceFeeHash}
+            feeBreakdown={lastFeeBreakdown ?? liveFeeBreakdown}
             onBack={handleGoBack}
             onClose={handleClose}
             onViewExplorer={handleViewOnExplorer}
@@ -185,11 +246,18 @@ const SendTokensModal: React.FC<ExtendedSendTokensModalProps> = ({
         ) : (
           <SendTokenForm
             selectedToken={effectiveSelectedToken}
-            recipientAddress={effectiveRecipientAddress}
-            setRecipientAddress={setRecipientAddress}
+            recipientInput={effectiveRecipientInput}
+            setRecipientInput={setRecipientInput}
+            resolvedRecipientAddress={resolvedAddress}
+            resolvedRecipientLabel={resolvedLabel}
+            isResolvingRecipient={isResolvingRecipient}
+            recentRecipients={recentRecipients}
             amount={amount}
             setAmount={setAmount}
             gasEstimate={gasEstimate}
+            feeInclusive={feeInclusive}
+            onMaxPress={handleMaxPress}
+            feeBps={feeConfig.feeBps}
             onTokenSelectorPress={() => setShowTokenSelector(true)}
             onPreview={handlePreviewTransaction}
             onClose={handleClose}
@@ -202,22 +270,31 @@ const SendTokensModal: React.FC<ExtendedSendTokensModalProps> = ({
           visible={showTokenSelector}
           onClose={() => setShowTokenSelector(false)}
           tokens={tokenData?.tokens || []}
-          onSelectToken={setSelectedToken}
+          onSelectToken={(token) => {
+            setSelectedToken(token);
+            setFeeInclusive(false);
+          }}
         />
 
-        <TransactionPreview
-          visible={showPreview}
-          selectedToken={effectiveSelectedToken!}
-          recipientAddress={effectiveRecipientAddress}
-          amount={amount}
-          gasEstimate={gasEstimate}
-          isEstimating={isEstimating}
-          onBack={() => setShowPreview(false)}
-          onConfirm={handleConfirmTransaction}
-          isSending={isSending}
-          error={error}
-          walletAddress={walletAddress}
-        />
+        {effectiveSelectedToken && resolvedAddress ? (
+          <TransactionPreview
+            visible={showPreview}
+            selectedToken={effectiveSelectedToken}
+            recipientAddress={resolvedAddress}
+            recipientLabel={resolvedLabel}
+            amount={amount}
+            gasEstimate={gasEstimate}
+            isEstimating={isEstimating}
+            feeInclusive={feeInclusive}
+            setFeeInclusive={setFeeInclusive}
+            feeBreakdown={liveFeeBreakdown}
+            onBack={() => setShowPreview(false)}
+            onConfirm={() => void handleConfirmTransaction()}
+            isSending={isSending}
+            error={error}
+            walletAddress={walletAddress}
+          />
+        ) : null}
       </BlurView>
     </Modal>
   );
