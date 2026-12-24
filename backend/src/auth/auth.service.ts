@@ -21,6 +21,7 @@ export class AuthService {
       avatarUrl: doc.avatarUrl,
       linkedProviders: doc.linkedProviders ?? [],
       chainId: doc.chainId,
+      ...(doc.spendingLimits ? { spendingLimits: doc.spendingLimits } : {}),
       lastLoginAt:
         doc.lastLoginAt instanceof Date
           ? doc.lastLoginAt.toISOString()
@@ -83,5 +84,33 @@ export class AuthService {
     }
 
     return this.toProfileDto(user);
+  }
+
+  async updateSpendingLimits(
+    openfortPlayerId: string,
+    limits: { perTxUsd?: number | null; dailyUsd?: number | null }
+  ): Promise<UserProfileDto> {
+    const setFields: Record<string, number | null> = {};
+    if (limits.perTxUsd !== undefined) {
+      setFields["spendingLimits.perTxUsd"] = limits.perTxUsd;
+    }
+    if (limits.dailyUsd !== undefined) {
+      setFields["spendingLimits.dailyUsd"] = limits.dailyUsd;
+    }
+
+    const updated = await this.userModel
+      .findOneAndUpdate(
+        { openfortPlayerId },
+        { $set: setFields },
+        { new: true, runValidators: true }
+      )
+      .lean<User>()
+      .exec();
+
+    if (!updated) {
+      throw new NotFoundException("User profile not found.");
+    }
+
+    return this.toProfileDto(updated);
   }
 }

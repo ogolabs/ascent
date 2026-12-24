@@ -463,4 +463,78 @@ describe("AiAgentService", () => {
     expect(res.reply.toLowerCase()).toContain("who would you like to pay");
     expect(contactsService.resolveContact).not.toHaveBeenCalled();
   });
+
+  it("persists completed transfer receipt and closes the session", async () => {
+    const { service } = buildService({ erc20Balance: 100_000_000n });
+
+    await service.chat("usr_1", { message: "Send 5 tUSDC to @alex" });
+    const receipt = {
+      amount: "5",
+      recipientReceives: "5.00",
+      serviceFee: "0.50",
+      totalUserDebit: "5.50",
+      feeInclusive: false,
+      tokenSymbol: "tUSDC",
+      recipientAddress: "0x71c7656ec7ab88b098defb751b7401b5f6d8976f",
+      recipientLabel: "@alex",
+      txHash:
+        "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    };
+
+    const saved = await service.recordSessionReceipt("usr_1", "default", receipt);
+    expect(saved.saved).toBe(true);
+    expect(saved.endedReason).toBe("transaction_completed");
+  });
+
+  it("flags duplicate sends within 5 minutes and blocks transfers exceeding perTxUsd limit", async () => {
+    const { service } = buildService({ erc20Balance: 100_000_000n });
+
+    const authMock = (service as unknown as { authService: { getProfile: jest.Mock } })
+      .authService;
+    authMock.getProfile.mockResolvedValue({
+      openfortPlayerId: "usr_1",
+      walletAddress: "0x9c10728045b739603940a1996564934c283cd104",
+      chainId: 5201420,
+      linkedProviders: ["google"],
+      spendingLimits: { perTxUsd: 5 },
+      lastLoginAt: new Date().toISOString(),
+    });
+
+    const overLimit = await service.chat("usr_1", {
+      message: "Send 10 tUSDC to @alex",
+    });
+    expect(overLimit.card?.type).toBe("transfer_confirm");
+    if (overLimit.card?.type === "transfer_confirm") {
+      expect(overLimit.card.limitExceeded).toBe(true);
+      expect(overLimit.card.warning?.toLowerCase()).toContain("limit");
+    }
+
+    const indexerMock = (
+      service as unknown as { indexerService: { getUserTransactions: jest.Mock } }
+    ).indexerService;
+    indexerMock.getUserTransactions.mockResolvedValue({
+      walletAddress: "0x9c10728045b739603940a1996564934c283cd104",
+      items: [
+        {
+          txHash: "0xdup",
+          kind: "erc20_transfer",
+          from: "0x9c10728045b739603940a1996564934c283cd104",
+          to: "0x71c7656ec7ab88b098defb751b7401b5f6d8976f",
+          amountBaseUnits: "2000000",
+          timestamp: new Date(),
+        },
+      ],
+      limit: 20,
+      offset: 0,
+    });
+
+    const dupRes = await service.chat("usr_1", {
+      message: "Send 2 tUSDC to @alex",
+    });
+    expect(dupRes.card?.type).toBe("transfer_confirm");
+    if (dupRes.card?.type === "transfer_confirm") {
+      expect(dupRes.card.limitExceeded).toBeUndefined();
+      expect(dupRes.card.warning?.toLowerCase()).toContain("5 minutes");
+    }
+  });
 });

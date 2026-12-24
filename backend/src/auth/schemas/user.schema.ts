@@ -5,6 +5,11 @@ export type UserDocument = HydratedDocument<User>;
 
 export type OAuthProviderName = "google" | "apple";
 
+export interface UserSpendingLimits {
+  perTxUsd?: number | null;
+  dailyUsd?: number | null;
+}
+
 @Schema({ collection: "users", timestamps: true })
 export class User {
   @Prop({ required: true, unique: true, index: true })
@@ -36,6 +41,16 @@ export class User {
 
   @Prop({ default: 5201420 })
   chainId: number;
+
+  @Prop({
+    type: {
+      perTxUsd: { type: Number, required: false },
+      dailyUsd: { type: Number, required: false },
+    },
+    required: false,
+    _id: false,
+  })
+  spendingLimits?: UserSpendingLimits;
 
   @Prop({ default: () => new Date() })
   lastLoginAt: Date;

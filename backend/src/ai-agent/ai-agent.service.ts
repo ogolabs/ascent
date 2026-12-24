@@ -27,8 +27,14 @@ import type {
   AiChatResponseDto,
   AiHistoryResponseDto,
   AiInlineCardData,
+  AiReceiptData,
+  AiSessionsListResponseDto,
 } from "./dto/ai-agent.dto";
-import { AiSession, type AiSessionDocument } from "./schemas/ai-session.schema";
+import {
+  AiSession,
+  type AiSessionDocument,
+  type AiSessionEndedReason,
+} from "./schemas/ai-session.schema";
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_SAVED_MESSAGES = 40;
@@ -97,16 +103,119 @@ export class AiAgentService {
       text: m.text,
       cardType: m.cardType,
       ...(m.card ? { card: m.card as AiInlineCardData } : {}),
+      ...(m.receipt ? { receipt: m.receipt as AiReceiptData } : {}),
       createdAt:
         m.createdAt instanceof Date
           ? m.createdAt.toISOString()
           : String(m.createdAt),
     }));
 
+    const sessionLimitReached = messages.length >= MAX_SESSION_MESSAGES;
+    const endedReason: AiSessionEndedReason | undefined =
+      session?.endedReason ??
+      (sessionLimitReached ? "chat_too_long" : undefined);
+
     return {
       sessionId,
       messages,
-      sessionLimitReached: messages.length >= MAX_SESSION_MESSAGES,
+      sessionLimitReached,
+      ...(endedReason ? { endedReason } : {}),
+    };
+  }
+
+  async listSessions(
+    playerId: string,
+    limit = 20
+  ): Promise<AiSessionsListResponseDto> {
+    const safeLimit = Math.min(Math.max(1, limit), 50);
+    const sessions = await this.aiSessionModel
+      .find({ playerId, "messages.0": { $exists: true } })
+      .sort({ updatedAt: -1 })
+      .limit(safeLimit)
+      .lean<AiSession[]>()
+      .exec()
+      .catch(() => []);
+
+    return {
+      sessions: sessions.map((s) => {
+        const firstUser = s.messages.find((m) => m.role === "user")?.text;
+        const previewSource = firstUser ?? s.messages[0]?.text ?? "Chat";
+        const preview =
+          previewSource.length > 72
+            ? `${previewSource.slice(0, 69)}...`
+            : previewSource;
+        const updatedAt =
+          s.updatedAt instanceof Date
+            ? s.updatedAt
+            : s.messages[s.messages.length - 1]?.createdAt instanceof Date
+              ? (s.messages[s.messages.length - 1].createdAt as Date)
+              : new Date();
+        return {
+          sessionId: s.sessionId,
+          preview,
+          messageCount: s.messages.length,
+          ...(s.endedReason ? { endedReason: s.endedReason } : {}),
+          updatedAt: updatedAt.toISOString(),
+        };
+      }),
+    };
+  }
+
+  async recordSessionReceipt(
+    playerId: string,
+    sessionId: string,
+    receipt: AiReceiptData
+  ): Promise<{
+    saved: true;
+    sessionId: string;
+    endedReason: "transaction_completed";
+  }> {
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + THIRTY_DAYS_MS);
+    const existing = await this.aiSessionModel
+      .findOne({ playerId, sessionId })
+      .lean<AiSession>()
+      .exec()
+      .catch(() => null);
+
+    const messages = [...(existing?.messages ?? [])];
+    let attached = false;
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const msg = messages[i];
+      if (msg.role === "assistant" && msg.cardType === "transfer_confirm") {
+        messages[i] = { ...msg, receipt };
+        attached = true;
+        break;
+      }
+    }
+
+    if (!attached) {
+      messages.push({
+        role: "assistant",
+        text: `Sent ${receipt.recipientReceives} ${receipt.tokenSymbol}. Your receipt is saved below.`,
+        receipt,
+        createdAt: now,
+      });
+    }
+
+    await this.aiSessionModel
+      .findOneAndUpdate(
+        { playerId, sessionId },
+        {
+          $set: {
+            messages: messages.slice(-MAX_SAVED_MESSAGES),
+            endedReason: "transaction_completed",
+            expiresAt,
+          },
+        },
+        { upsert: true, new: false }
+      )
+      .exec();
+
+    return {
+      saved: true,
+      sessionId,
+      endedReason: "transaction_completed",
     };
   }
 
@@ -210,6 +319,18 @@ export class AiAgentService {
       .catch(() => null);
     const existingMessages = existingSession?.messages ?? [];
 
+    if (existingSession?.endedReason === "transaction_completed") {
+      return {
+        sessionId,
+        mode: "local",
+        model: primaryModel,
+        reply:
+          "This transfer is complete and saved above. Start a new chat for your next request.",
+        requiresUserConfirmation: false,
+        endedReason: "transaction_completed",
+      };
+    }
+
     if (existingMessages.length >= MAX_SESSION_MESSAGES) {
       return {
         sessionId,
@@ -219,6 +340,7 @@ export class AiAgentService {
           "This chat has reached its limit. Start a new chat to keep going smoothly.",
         requiresUserConfirmation: false,
         sessionLimitReached: true,
+        endedReason: "chat_too_long",
       };
     }
 
@@ -278,6 +400,7 @@ export class AiAgentService {
       ...(card ? { card } : {}),
       requiresUserConfirmation: false,
       sessionLimitReached,
+      ...(sessionLimitReached ? { endedReason: "chat_too_long" as const } : {}),
     };
   }
 

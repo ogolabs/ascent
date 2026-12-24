@@ -31,6 +31,7 @@ export interface IndexedTransactionItem {
   chainId: number;
   timestamp: string;
   isServiceFee?: boolean;
+  counterpartyLabel?: string;
 }
 
 export interface UserTransactionsResponse {
@@ -38,6 +39,19 @@ export interface UserTransactionsResponse {
   items: IndexedTransactionItem[];
   limit: number;
   offset: number;
+}
+
+export interface SavedContactItem {
+  nickname: string;
+  walletAddress: string;
+  handle?: string;
+  email?: string;
+  updatedAt: string;
+}
+
+export interface UserSpendingLimits {
+  perTxUsd?: number | null;
+  dailyUsd?: number | null;
 }
 
 export interface UserProfileData {
@@ -49,6 +63,7 @@ export interface UserProfileData {
   avatarUrl?: string;
   linkedProviders: string[];
   chainId: number;
+  spendingLimits?: UserSpendingLimits;
   lastLoginAt: string;
 }
 
@@ -406,5 +421,118 @@ export async function fetchUserProfile(
       message: err instanceof Error ? err.message : "Unknown error",
     });
     return null;
+  }
+}
+
+export async function updateSpendingLimits(
+  accessToken: string | null,
+  limits: UserSpendingLimits
+): Promise<UserProfileData> {
+  const baseUrl = getApiBaseUrl();
+  if (!baseUrl) {
+    throw new Error("Missing EXPO_PUBLIC_API_URL.");
+  }
+  if (!accessToken) {
+    throw new Error("Please sign in again to update spending limits.");
+  }
+
+  const response = await fetch(`${baseUrl}/auth/spending-limits`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(limits),
+  });
+  if (!response.ok) {
+    throw new Error(
+      await parseErrorMessage(response, "Unable to update spending limits")
+    );
+  }
+  const body = (await response.json()) as { user: UserProfileData };
+  return body.user;
+}
+
+export async function fetchSavedContacts(
+  accessToken: string | null
+): Promise<SavedContactItem[]> {
+  const baseUrl = getApiBaseUrl();
+  if (!baseUrl || !accessToken) {
+    return [];
+  }
+
+  try {
+    const response = await fetch(`${baseUrl}/contacts`, {
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+    if (!response.ok) {
+      devWarn("WalletAPI", "GET /contacts returned non-OK status", {
+        status: response.status,
+      });
+      return [];
+    }
+    const body = (await response.json()) as { items?: SavedContactItem[] };
+    return Array.isArray(body.items) ? body.items : [];
+  } catch (err) {
+    devError("WalletAPI", "GET /contacts network error", {
+      message: err instanceof Error ? err.message : "Unknown error",
+    });
+    return [];
+  }
+}
+
+export async function saveContactNickname(
+  accessToken: string | null,
+  params: { nickname: string; recipient: string }
+): Promise<SavedContactItem> {
+  const baseUrl = getApiBaseUrl();
+  if (!baseUrl) {
+    throw new Error("Missing EXPO_PUBLIC_API_URL.");
+  }
+  if (!accessToken) {
+    throw new Error("Please sign in again to save contacts.");
+  }
+
+  const response = await fetch(`${baseUrl}/contacts/save`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(params),
+  });
+  if (!response.ok) {
+    throw new Error(
+      await parseErrorMessage(response, "Unable to save contact")
+    );
+  }
+  return (await response.json()) as SavedContactItem;
+}
+
+export async function deleteSavedContact(
+  accessToken: string | null,
+  nickname: string
+): Promise<void> {
+  const baseUrl = getApiBaseUrl();
+  if (!baseUrl || !accessToken) {
+    return;
+  }
+
+  const response = await fetch(
+    `${baseUrl}/contacts/${encodeURIComponent(nickname)}`,
+    {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    }
+  );
+  if (!response.ok) {
+    throw new Error(
+      await parseErrorMessage(response, "Unable to delete contact")
+    );
   }
 }

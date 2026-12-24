@@ -19,8 +19,10 @@ import {
   prepareBridgeArgsSchema,
   prepareTransferArgsSchema,
   resolveContactArgsSchema,
+  saveContactArgsSchema,
   searchMiniAppsArgsSchema,
 } from "./ai-tools";
+import { evaluateTransferSafety } from "./ai-transfer-safety";
 import type {
   AiBalanceCardData,
   AiBridgeQuoteCardData,
@@ -123,18 +125,62 @@ export class AiToolExecutor {
           };
         }
         const result = await this.deps.contactsService.resolveContact(
-          parsed.data.query
+          parsed.data.query,
+          playerId
         );
         if (!result.found || !result.walletAddress) {
           return {
             reply: `I couldn't find an Ascent account matching "${parsed.data.query}".`,
           };
         }
-        const label = result.handle ? `@${result.handle}` : result.walletAddress;
+        const label =
+          result.nickname ??
+          (result.handle ? `@${result.handle}` : result.walletAddress);
         return {
           reply: result.isExternal
             ? `That looks like an external wallet address (${result.walletAddress.slice(0, 6)}...${result.walletAddress.slice(-4)}). Double-check it before sending.`
             : `Found ${label} on Ascent (${result.walletAddress.slice(0, 6)}...${result.walletAddress.slice(-4)}).`,
+        };
+      }
+      case "saveContactNickname": {
+        const parsed = saveContactArgsSchema.safeParse(rawArgs);
+        if (!parsed.success) {
+          return {
+            reply:
+              'To save a contact, tell me the recipient and nickname — for example: "Save @alex as Mom".',
+          };
+        }
+        try {
+          const saved = await this.deps.contactsService.saveContact(
+            playerId,
+            parsed.data
+          );
+          return {
+            reply: `Saved ${saved.nickname}! You can now say "Send 5 to ${saved.nickname}" anytime.`,
+          };
+        } catch (error) {
+          return {
+            reply:
+              error instanceof Error
+                ? error.message
+                : `I couldn't save "${parsed.data.nickname}" right now.`,
+          };
+        }
+      }
+      case "listSavedContacts": {
+        const { items } =
+          await this.deps.contactsService.listSavedContacts(playerId);
+        if (items.length === 0) {
+          return {
+            reply:
+              'You haven\'t saved any contact nicknames yet. Try saying "Save @alex as Mom".',
+          };
+        }
+        const summary = items
+          .map((c) => `${c.nickname}${c.handle ? ` (@${c.handle})` : ""}`)
+          .join(", ");
+        return {
+          reply: `Your saved contacts: ${summary}.`,
         };
       }
       case "prepareStablecoinTransfer": {
@@ -208,7 +254,7 @@ export class AiToolExecutor {
       default:
         return {
           reply:
-            "I can help check balances, draft gasless transfers, view activity, quote bridges, or calculate 2.5% annual giving.",
+            "I can help check balances, draft gasless transfers, view activity, quote bridges, or calculate a 2.5% on-chain impact contribution.",
         };
     }
   }
@@ -315,10 +361,13 @@ export class AiToolExecutor {
         const isServiceFee = Boolean(
           (tx as { isServiceFee?: boolean }).isServiceFee
         );
+        const counterpartyLabel = (tx as { counterpartyLabel?: string })
+          .counterpartyLabel;
         return {
           txHash: tx.txHash,
           direction: (isSent ? "sent" : "received") as "sent" | "received",
           counterparty: isSent ? tx.to : tx.from,
+          ...(counterpartyLabel ? { counterpartyLabel } : {}),
           amountBaseUnits: tx.amountBaseUnits,
           tokenAddress: tx.tokenAddress,
           timestamp:
@@ -419,11 +468,12 @@ export class AiToolExecutor {
     }
 
     const contact = await this.deps.contactsService.resolveContact(
-      args.recipient
+      args.recipient,
+      playerId
     );
     if (!contact.found || !contact.walletAddress) {
       return {
-        reply: `I couldn't find a wallet for "${args.recipient}". Double-check the @handle, email, or 0x address.`,
+        reply: `I couldn't find a wallet for "${args.recipient}". Double-check the nickname, @handle, email, or 0x address.`,
       };
     }
 
@@ -435,6 +485,7 @@ export class AiToolExecutor {
     );
 
     const { feeMath, maxFeeScaled } = computeFeeForToken(token);
+    const amountBaseUnits = parseUnits(args.amount, token.decimals);
 
     if (userBalance === undefined) {
       userBalance = await this.deps.electroneumService
@@ -445,9 +496,28 @@ export class AiToolExecutor {
     const sufficientBalance = userBalance >= feeMath.totalUserDebit;
     const isCapped = feeMath.serviceFee === maxFeeScaled && maxFeeScaled > 0n;
 
-    const recipientLabel = contact.handle
-      ? `@${contact.handle}`
-      : contact.name || undefined;
+    const safety = await evaluateTransferSafety({
+      indexerService: this.deps.indexerService,
+      playerId,
+      walletAddress: profile.walletAddress,
+      recipientAddress: contact.walletAddress,
+      tokenDecimals: token.decimals,
+      amountBaseUnits,
+      totalUserDebit: feeMath.totalUserDebit,
+      userBalance,
+      isNewRecipient,
+      spendingLimits: profile.spendingLimits,
+    });
+
+    if (!sufficientBalance) {
+      safety.warnings.unshift(
+        "Your current balance may not cover this total. Try Fee Inclusive or a smaller amount."
+      );
+    }
+
+    const recipientLabel =
+      contact.nickname ??
+      (contact.handle ? `@${contact.handle}` : contact.name || undefined);
 
     const card: AiTransferConfirmCardData = {
       type: "transfer_confirm",
@@ -465,17 +535,10 @@ export class AiToolExecutor {
       totalUserDebit: formatTrimmed(feeMath.totalUserDebit, token.decimals),
       isCapped,
       sufficientBalance,
-      ...(isNewRecipient
-        ? {
-            warning:
-              "First time sending to this address — verify it carefully.",
-          }
-        : !sufficientBalance
-          ? {
-              warning:
-                "Your current balance may not cover this total. Try Fee Inclusive or a smaller amount.",
-            }
-          : {}),
+      ...(safety.limitExceeded ? { limitExceeded: true } : {}),
+      ...(safety.warnings.length > 0
+        ? { warning: safety.warnings[0] }
+        : {}),
     };
 
     const recipientDisplay =
@@ -483,7 +546,9 @@ export class AiToolExecutor {
       `${contact.walletAddress.slice(0, 6)}...${contact.walletAddress.slice(-4)}`;
 
     return {
-      reply: `Ready to send ${card.recipientReceives} ${token.symbol} to ${recipientDisplay} with $0.00 gas. Review the card below and confirm with biometrics.`,
+      reply: safety.limitExceeded
+        ? safety.warnings[0]
+        : `Ready to send ${card.recipientReceives} ${token.symbol} to ${recipientDisplay} with $0.00 gas. Review the card below and confirm with biometrics.`,
       card,
     };
   }
@@ -560,11 +625,11 @@ export class AiToolExecutor {
     const annualGiving = safeEligible * 0.025;
 
     return {
-      reply: `Based on $${safeEligible.toFixed(2)}, an optional 2.5% annual giving amount is $${annualGiving.toFixed(2)}.`,
+      reply: `Based on $${safeEligible.toFixed(2)}, an optional 2.5% annual on-chain impact contribution is $${annualGiving.toFixed(2)}.`,
       card: {
         type: "goal",
-        title: "Annual Giving Estimate (2.5%)",
-        subtitle: "Zero-interest savings & community giving",
+        title: "On-Chain Impact Estimate (2.5%)",
+        subtitle: "Zero-interest savings & community impact",
         eligibleUsd: safeEligible.toFixed(2),
         annualGivingUsd: annualGiving.toFixed(2),
         note: "Applies only to eligible balances held for a full year.",

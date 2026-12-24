@@ -30,6 +30,7 @@ export interface TransferConfirmCardData {
   totalUserDebit: string;
   isCapped: boolean;
   sufficientBalance: boolean;
+  limitExceeded?: boolean;
   warning?: string;
 }
 
@@ -39,11 +40,36 @@ export interface HistoryCardData {
     txHash: string;
     direction: "sent" | "received";
     counterparty: string;
+    counterpartyLabel?: string;
     amountBaseUnits: string;
     tokenAddress: string;
     timestamp: string;
     isServiceFee?: boolean;
   }[];
+}
+
+export interface InlineReceiptPayload {
+  amount: string;
+  recipientReceives: string;
+  serviceFee: string;
+  totalUserDebit: string;
+  feeInclusive: boolean;
+  tokenSymbol: string;
+  recipientAddress: string;
+  recipientLabel?: string;
+  txHash: string;
+}
+
+export interface AiSessionSummary {
+  sessionId: string;
+  preview: string;
+  messageCount: number;
+  endedReason?: "transaction_completed" | "chat_too_long";
+  updatedAt: string;
+}
+
+export interface AiSessionsListResponse {
+  sessions: AiSessionSummary[];
 }
 
 export interface ReceiveCardData {
@@ -102,6 +128,7 @@ export interface AiChatResponse {
   card?: AiInlineCardData;
   requiresUserConfirmation: boolean;
   sessionLimitReached?: boolean;
+  endedReason?: "transaction_completed" | "chat_too_long";
 }
 
 export interface AiHistoryResponse {
@@ -111,9 +138,11 @@ export interface AiHistoryResponse {
     text: string;
     cardType?: string;
     card?: AiInlineCardData;
+    receipt?: InlineReceiptPayload;
     createdAt: string;
   }[];
   sessionLimitReached?: boolean;
+  endedReason?: "transaction_completed" | "chat_too_long";
 }
 
 function getApiBaseUrl(): string {
@@ -229,6 +258,74 @@ export async function fetchAiHistory(
       message: err instanceof Error ? err.message : "Unknown error",
     });
     return { sessionId, messages: [] };
+  }
+}
+
+export async function fetchAiSessions(
+  accessToken: string | null,
+  limit = 20
+): Promise<AiSessionsListResponse> {
+  const baseUrl = getApiBaseUrl();
+  if (!baseUrl || !accessToken) {
+    return { sessions: [] };
+  }
+
+  try {
+    const response = await fetch(`${baseUrl}/ai/sessions?limit=${limit}`, {
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+    if (!response.ok) {
+      devWarn("AI", "GET /ai/sessions returned non-OK status", {
+        status: response.status,
+      });
+      return { sessions: [] };
+    }
+    return (await response.json()) as AiSessionsListResponse;
+  } catch (err) {
+    devError("AI", "GET /ai/sessions network error", {
+      message: err instanceof Error ? err.message : "Unknown error",
+    });
+    return { sessions: [] };
+  }
+}
+
+export async function saveAiSessionReceipt(
+  accessToken: string | null,
+  sessionId: string,
+  receipt: InlineReceiptPayload
+): Promise<boolean> {
+  const baseUrl = getApiBaseUrl();
+  if (!baseUrl || !accessToken || !sessionId) {
+    return false;
+  }
+
+  try {
+    const response = await fetch(
+      `${baseUrl}/ai/sessions/${encodeURIComponent(sessionId)}/receipt`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(receipt),
+      }
+    );
+    if (!response.ok) {
+      devWarn("AI", "POST /ai/sessions/:sessionId/receipt failed", {
+        status: response.status,
+      });
+      return false;
+    }
+    return true;
+  } catch (err) {
+    devError("AI", "POST /ai/sessions/:sessionId/receipt network error", {
+      message: err instanceof Error ? err.message : "Unknown error",
+    });
+    return false;
   }
 }
 

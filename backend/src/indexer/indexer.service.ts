@@ -1,11 +1,16 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, Optional } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { InjectModel } from "@nestjs/mongoose";
 import type { Model } from "mongoose";
 import { parseAbiItem, type Address } from "viem";
 import { AuthService } from "../auth/auth.service";
+import { User, type UserDocument } from "../auth/schemas/user.schema";
 import { ElectroneumService } from "../blockchain/electroneum.service";
 import { CacheService } from "../cache/cache.service";
+import {
+  SavedContact,
+  type SavedContactDocument,
+} from "../contacts/schemas/saved-contact.schema";
 import { VERIFIED_HYPERLANE_ROUTES } from "../hyperlane/hyperlane.registry";
 import {
   IndexedTransaction,
@@ -33,7 +38,13 @@ export class IndexerService {
     private readonly authService: AuthService,
     private readonly cacheService: CacheService,
     @InjectModel(IndexedTransaction.name)
-    private readonly txModel: Model<IndexedTransactionDocument>
+    private readonly txModel: Model<IndexedTransactionDocument>,
+    @Optional()
+    @InjectModel(User.name)
+    private readonly userModel?: Model<UserDocument>,
+    @Optional()
+    @InjectModel(SavedContact.name)
+    private readonly savedContactModel?: Model<SavedContactDocument>
   ) {}
 
   async recordEvent(event: {
@@ -144,13 +155,67 @@ export class IndexerService {
       .lean<IndexedTransaction[]>()
       .exec();
 
-    const items = rawItems.map((item) => ({
-      ...item,
-      isServiceFee:
+    const labelByAddress = new Map<string, string>();
+    const counterparties = Array.from(
+      new Set(
+        rawItems
+          .filter((item) => item.kind === "erc20_transfer")
+          .map((item) =>
+            item.from.toLowerCase() === wallet
+              ? item.to.toLowerCase()
+              : item.from.toLowerCase()
+          )
+          .filter((addr) => addr !== wallet && addr !== treasuryLower)
+      )
+    );
+
+    if (counterparties.length > 0) {
+      if (this.userModel) {
+        const users = await this.userModel
+          .find({ walletAddress: { $in: counterparties } })
+          .select("walletAddress handle name")
+          .lean<User[]>()
+          .exec()
+          .catch(() => []);
+        for (const u of users) {
+          const label = u.handle ? `@${u.handle}` : u.name;
+          if (label) {
+            labelByAddress.set(u.walletAddress.toLowerCase(), label);
+          }
+        }
+      }
+      if (this.savedContactModel) {
+        const saved = await this.savedContactModel
+          .find({ playerId, walletAddress: { $in: counterparties } })
+          .select("walletAddress nickname")
+          .lean<SavedContact[]>()
+          .exec()
+          .catch(() => []);
+        // Saved nicknames take highest priority
+        for (const s of saved) {
+          labelByAddress.set(s.walletAddress.toLowerCase(), s.nickname);
+        }
+      }
+    }
+
+    const items = rawItems.map((item) => {
+      const isServiceFee =
         item.kind === "erc20_transfer" &&
         Boolean(treasuryLower) &&
-        item.to.toLowerCase() === treasuryLower,
-    }));
+        item.to.toLowerCase() === treasuryLower;
+      const counterparty =
+        item.from.toLowerCase() === wallet
+          ? item.to.toLowerCase()
+          : item.from.toLowerCase();
+      const counterpartyLabel = isServiceFee
+        ? undefined
+        : labelByAddress.get(counterparty);
+      return {
+        ...item,
+        isServiceFee,
+        ...(counterpartyLabel ? { counterpartyLabel } : {}),
+      };
+    });
 
     return {
       walletAddress: wallet,

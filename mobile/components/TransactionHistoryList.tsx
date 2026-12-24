@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -16,10 +16,12 @@ import { formatUnits } from "viem";
 import { ELECTRONEUM_EXPLORER } from "@/constants/blockchain";
 import { tokenDetails } from "@/constants/tokens";
 import { useAuth } from "@/contexts/AuthContext";
+import { fetchUserTransactions } from "@/services/walletApi";
 import {
-  fetchUserTransactions,
-  type IndexedTransactionItem,
-} from "@/services/walletApi";
+  groupTransactionHistory,
+  type GroupedTransactionItem,
+  type HistoryFilterMode,
+} from "@/utils/historyGrouping";
 import { formatAddress } from "@/utils/walletUtils";
 
 interface TransactionHistoryListProps {
@@ -50,11 +52,18 @@ function formatDate(iso: string): string {
   });
 }
 
+const FILTER_OPTIONS: { key: HistoryFilterMode; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "sent", label: "Sent" },
+  { key: "received", label: "Received" },
+];
+
 export default function TransactionHistoryList({
   title,
   mode,
 }: TransactionHistoryListProps) {
   const { user, getAccessToken } = useAuth();
+  const [filter, setFilter] = useState<HistoryFilterMode>("all");
   const walletAccount = user?.linked_accounts.find(
     (account) => account.type === "wallet"
   );
@@ -67,14 +76,15 @@ export default function TransactionHistoryList({
     queryFn: async () => fetchUserTransactions(await getAccessToken()),
   });
 
-  const filteredItems: IndexedTransactionItem[] = (data?.items ?? []).filter(
-    (item) =>
-      mode === "erc20"
-        ? item.kind === "erc20_transfer"
-        : item.kind === "gas_sponsored"
-  );
+  const filteredItems: GroupedTransactionItem[] = useMemo(() => {
+    const items = data?.items ?? [];
+    if (mode === "native") {
+      return items.filter((item) => item.kind === "gas_sponsored");
+    }
+    return groupTransactionHistory(items, walletAddress, filter);
+  }, [data?.items, filter, mode, walletAddress]);
 
-  const renderItem = ({ item }: { item: IndexedTransactionItem }) => {
+  const renderItem = ({ item }: { item: GroupedTransactionItem }) => {
     const isGasSponsored = item.kind === "gas_sponsored";
     const isServiceFee = !isGasSponsored && Boolean(item.isServiceFee);
     const isOutbound = item.from.toLowerCase() === walletAddress;
@@ -91,6 +101,21 @@ export default function TransactionHistoryList({
     } catch {
       formattedAmount = item.amountBaseUnits;
     }
+
+    let formattedPairedFee: string | null = null;
+    if (item.pairedServiceFeeAmount) {
+      try {
+        formattedPairedFee = parseFloat(
+          formatUnits(BigInt(item.pairedServiceFeeAmount), tokenMeta.decimals)
+        ).toFixed(2);
+      } catch {
+        formattedPairedFee = null;
+      }
+    }
+
+    const counterpartyDisplay =
+      item.counterpartyLabel ??
+      formatAddress(isOutbound ? item.to : item.from);
 
     const badgeLabel = isGasSponsored
       ? "Gas Covered"
@@ -109,7 +134,9 @@ export default function TransactionHistoryList({
 
     return (
       <TouchableOpacity
-        onPress={() => void Linking.openURL(`${ELECTRONEUM_EXPLORER}${item.txHash}`)}
+        onPress={() =>
+          void Linking.openURL(`${ELECTRONEUM_EXPLORER}${item.txHash}`)
+        }
         className="flex-row items-center justify-between bg-secondary-200 rounded-2xl p-4 mb-3 border border-white/5"
       >
         <View className="flex-row items-center flex-1 mr-3">
@@ -138,9 +165,14 @@ export default function TransactionHistoryList({
                 : isServiceFee
                   ? "Ascent Service Fee"
                   : isOutbound
-                    ? `To ${formatAddress(item.to)}`
-                    : `From ${formatAddress(item.from)}`}
+                    ? `To ${counterpartyDisplay}`
+                    : `From ${counterpartyDisplay}`}
             </Text>
+            {formattedPairedFee ? (
+              <Text className="text-grey-100 text-[11px] font-i_regular_400 mt-0.5">
+                Fee: {formattedPairedFee} {tokenMeta.symbol} · Gas: $0.00
+              </Text>
+            ) : null}
             <Text className="text-grey-100 text-[11px] font-i_regular_400 mt-0.5">
               {formatDate(item.timestamp)}
             </Text>
@@ -167,7 +199,7 @@ export default function TransactionHistoryList({
       edges={["top", "bottom", "left", "right"]}
       className="flex-1 bg-primary px-4 pt-4"
     >
-      <View className="flex-row items-center justify-between mb-6">
+      <View className="flex-row items-center justify-between mb-4">
         <TouchableOpacity
           onPress={() => router.back()}
           className="w-10 h-10 justify-center items-center"
@@ -177,6 +209,28 @@ export default function TransactionHistoryList({
         <Text className="text-white text-lg font-p_semibold_600">{title}</Text>
         <View className="w-10" />
       </View>
+
+      {mode === "erc20" ? (
+        <View className="flex-row bg-secondary-200 rounded-2xl p-1 mb-4 border border-white/10">
+          {FILTER_OPTIONS.map((option) => (
+            <TouchableOpacity
+              key={option.key}
+              onPress={() => setFilter(option.key)}
+              className={`flex-1 py-2 rounded-xl items-center ${
+                filter === option.key ? "bg-blue-100" : ""
+              }`}
+            >
+              <Text
+                className={`text-xs font-b_semibold_600 ${
+                  filter === option.key ? "text-blue-200" : "text-grey"
+                }`}
+              >
+                {option.label}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : null}
 
       {isLoading ? (
         <View className="flex-1 justify-center items-center">

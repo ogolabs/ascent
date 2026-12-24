@@ -20,6 +20,8 @@ import { copyToClipboard, truncateWalletAddress } from "@/utils/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import LogoutModal from "@/modals/LogoutModal";
 import GradientButton from "@/components/GradientButton";
+import { SavedContactsModal } from "@/components/SavedContactsModal";
+import { SpendingLimitsModal } from "@/components/SpendingLimitsModal";
 import { SettingsRow, ToggleSwitch } from "@/components/SettingsUtils";
 import {
   VOICE_LANGUAGE_KEY,
@@ -37,6 +39,8 @@ const Settings: React.FC = () => {
   const [biometricUnlock, setBiometricUnlock] = useState<boolean>(false);
   const [biometricAvailable, setBiometricAvailable] = useState<boolean>(false);
   const [showLogoutModal, setShowLogoutModal] = useState<boolean>(false);
+  const [showSavedContacts, setShowSavedContacts] = useState<boolean>(false);
+  const [showSpendingLimits, setShowSpendingLimits] = useState<boolean>(false);
   const [linkingProvider, setLinkingProvider] = useState<
     "google" | "apple" | null
   >(null);
@@ -384,6 +388,28 @@ const Settings: React.FC = () => {
             <View className="h-px bg-white/10" />
 
             <TouchableOpacity
+              onPress={() => setShowSpendingLimits(true)}
+              className="flex-row items-center justify-between py-4"
+            >
+              <Text className="text-white text-base font-i_regular_400">
+                Spending Limits
+              </Text>
+              <MaterialIcons name="chevron-right" size={22} color="#A5A5A5" />
+            </TouchableOpacity>
+            <View className="h-px bg-white/10" />
+
+            <TouchableOpacity
+              onPress={() => setShowSavedContacts(true)}
+              className="flex-row items-center justify-between py-4"
+            >
+              <Text className="text-white text-base font-i_regular_400">
+                Saved Contacts
+              </Text>
+              <MaterialIcons name="chevron-right" size={22} color="#A5A5A5" />
+            </TouchableOpacity>
+            <View className="h-px bg-white/10" />
+
+            <TouchableOpacity
               onPress={() => void handleExportPrivateKey()}
               disabled={isExportingKey || !walletAddress}
               className="flex-row items-center justify-between py-4"
@@ -534,6 +560,16 @@ const Settings: React.FC = () => {
         visible={showLogoutModal}
         onClose={cancelLogout}
         onConfirm={() => void confirmLogout()}
+      />
+
+      <SavedContactsModal
+        visible={showSavedContacts}
+        onClose={() => setShowSavedContacts(false)}
+      />
+
+      <SpendingLimitsModal
+        visible={showSpendingLimits}
+        onClose={() => setShowSpendingLimits(false)}
       />
     </SafeAreaView>
   );

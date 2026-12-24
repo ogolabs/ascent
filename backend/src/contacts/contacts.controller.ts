@@ -2,9 +2,11 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
+  Param,
   Post,
   Query,
   Req,
@@ -29,7 +31,11 @@ import {
   ReserveHandleRequestDto,
   ReserveHandleResponseDto,
   ResolveContactResponseDto,
+  SaveContactRequestDto,
+  SavedContactDto,
+  SavedContactsResponseDto,
   reserveHandleZodSchema,
+  saveContactZodSchema,
 } from "./dto/contacts.dto";
 
 @ApiTags("Contacts")
@@ -68,15 +74,72 @@ export class ContactsController {
     );
   }
 
+  @Get("contacts")
+  @ApiOperation({ summary: "List saved contact nicknames for the current user" })
+  @ApiOkResponse({ type: SavedContactsResponseDto })
+  async listSavedContacts(
+    @Req() req: AuthenticatedRequest
+  ): Promise<SavedContactsResponseDto> {
+    if (!req.openfortUser) {
+      throw new UnauthorizedException("User session not verified.");
+    }
+    return this.contactsService.listSavedContacts(req.openfortUser.playerId);
+  }
+
+  @Post("contacts/save")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Save or update a friendly nickname for a recipient wallet",
+  })
+  @ApiOkResponse({ type: SavedContactDto })
+  async saveContact(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: SaveContactRequestDto
+  ): Promise<SavedContactDto> {
+    if (!req.openfortUser) {
+      throw new UnauthorizedException("User session not verified.");
+    }
+    const parsed = saveContactZodSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(
+        parsed.error.issues.map((i) => i.message).join(", ")
+      );
+    }
+    return this.contactsService.saveContact(
+      req.openfortUser.playerId,
+      parsed.data
+    );
+  }
+
+  @Delete("contacts/:nickname")
+  @ApiOperation({ summary: "Delete a saved contact nickname" })
+  async deleteSavedContact(
+    @Req() req: AuthenticatedRequest,
+    @Param("nickname") nickname: string
+  ) {
+    if (!req.openfortUser) {
+      throw new UnauthorizedException("User session not verified.");
+    }
+    return this.contactsService.deleteSavedContact(
+      req.openfortUser.playerId,
+      nickname
+    );
+  }
+
   @Get("contacts/resolve")
   @ApiOperation({
-    summary: "Resolve an @handle, exact email, or EVM address to a recipient wallet",
+    summary:
+      "Resolve a saved nickname, @handle, exact email, or EVM address to a recipient wallet",
   })
   @ApiOkResponse({ type: ResolveContactResponseDto })
   async resolveContact(
+    @Req() req: AuthenticatedRequest,
     @Query("query") query: string | undefined
   ): Promise<ResolveContactResponseDto> {
-    return this.contactsService.resolveContact(query ?? "");
+    return this.contactsService.resolveContact(
+      query ?? "",
+      req.openfortUser?.playerId
+    );
   }
 
   @Get("contacts/recent")

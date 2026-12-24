@@ -195,14 +195,14 @@ export const TransferConfirmCard: React.FC<TransferConfirmCardProps> = ({
       <GradientButton
         colors={["#EFEDCE", "#5CC6FF"]}
         onPress={() => void handleConfirm()}
-        disabled={isSending || wallets.length === 0}
+        disabled={isSending || wallets.length === 0 || Boolean(data.limitExceeded)}
         style={{ width: "100%" }}
       >
         {isSending ? (
           <ActivityIndicator color="#050C1B" />
         ) : (
           <Text className="text-blue-200 font-b_semibold_600">
-            Confirm & Send
+            {data.limitExceeded ? "Exceeds Spending Limit" : "Confirm & Send"}
           </Text>
         )}
       </GradientButton>

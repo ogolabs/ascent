@@ -19,6 +19,7 @@ interface BalanceHeaderPillProps {
   hasMessages: boolean;
   onReceivePress: () => void;
   onQrPress: () => void;
+  onPastChatsPress: () => void;
   onNewChatPress: () => void;
   onSendPress: () => void;
   onActivityPress: () => void;
@@ -34,6 +35,7 @@ export const BalanceHeaderPill: React.FC<BalanceHeaderPillProps> = ({
   hasMessages,
   onReceivePress,
   onQrPress,
+  onPastChatsPress,
   onNewChatPress,
   onSendPress,
   onActivityPress,
@@ -82,6 +84,13 @@ export const BalanceHeaderPill: React.FC<BalanceHeaderPillProps> = ({
           className="w-8 h-8 rounded-full bg-[#EFEDCE1A] items-center justify-center"
         >
           <Ionicons name="qr-code-outline" size={16} color="#EFEDCE" />
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={onPastChatsPress}
+          accessibilityLabel="Past chats"
+          className="w-8 h-8 rounded-full bg-[#EFEDCE1A] items-center justify-center"
+        >
+          <Ionicons name="time-outline" size={16} color="#A5A5A5" />
         </TouchableOpacity>
         {hasMessages && (
           <TouchableOpacity

@@ -3,12 +3,14 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Optional,
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { InjectModel } from "@nestjs/mongoose";
 import type { Model } from "mongoose";
-import type { Address, Hex } from "viem";
+import { formatUnits, type Address, type Hex } from "viem";
+import { User, type UserDocument } from "../auth/schemas/user.schema";
 import { ElectroneumService } from "../blockchain/electroneum.service";
 import { CacheService } from "../cache/cache.service";
 import { calculateServiceFee } from "./fee-calculator";
@@ -47,7 +49,10 @@ export class RelayerService {
     @InjectModel(GasSponsorship.name)
     private readonly sponsorshipModel: Model<GasSponsorshipDocument>,
     @InjectModel(RelayerWallet.name)
-    private readonly relayerWalletModel: Model<RelayerWalletDocument>
+    private readonly relayerWalletModel: Model<RelayerWalletDocument>,
+    @Optional()
+    @InjectModel(User.name)
+    private readonly userModel?: Model<UserDocument>
   ) {}
 
   async getFeeConfig() {
@@ -131,6 +136,26 @@ export class RelayerService {
       maxFeeAmount: BigInt(feeConfig.maxFeeAmount),
       feeInclusive: params.feeInclusive,
     });
+
+    if (this.userModel) {
+      const userDoc = await this.userModel
+        .findOne({ openfortPlayerId: params.playerId })
+        .select("spendingLimits")
+        .lean<User>()
+        .exec()
+        .catch(() => null);
+      const perTxLimit = userDoc?.spendingLimits?.perTxUsd;
+      if (typeof perTxLimit === "number" && perTxLimit > 0) {
+        const debitUsd = Number(
+          formatUnits(feeMath.totalUserDebit, feeConfig.decimals)
+        );
+        if (debitUsd > perTxLimit) {
+          throw new BadRequestException(
+            `This transfer exceeds your per-transfer spending limit of $${perTxLimit.toFixed(2)}. Update your limit in Settings to continue.`
+          );
+        }
+      }
+    }
 
     // Check on-chain stablecoin balance and current native ETN gas balance in parallel
     const [tokenBalance, gasPrice, currentEtnBalance] = await Promise.all([

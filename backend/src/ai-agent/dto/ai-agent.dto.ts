@@ -62,6 +62,7 @@ export type AiTransferConfirmCardData = {
   totalUserDebit: string;
   isCapped: boolean;
   sufficientBalance: boolean;
+  limitExceeded?: boolean;
   warning?: string;
 };
 
@@ -71,12 +72,85 @@ export type AiHistoryCardData = {
     txHash: string;
     direction: "sent" | "received";
     counterparty: string;
+    counterpartyLabel?: string;
     amountBaseUnits: string;
     tokenAddress: string;
     timestamp: string;
     isServiceFee?: boolean;
   }[];
 };
+
+export const saveSessionReceiptZodSchema = z.object({
+  amount: z.string().trim().min(1).max(64),
+  recipientReceives: z.string().trim().min(1).max(64),
+  serviceFee: z.string().trim().min(1).max(64),
+  totalUserDebit: z.string().trim().min(1).max(64),
+  feeInclusive: z.boolean(),
+  tokenSymbol: z.string().trim().min(1).max(16),
+  recipientAddress: z
+    .string()
+    .regex(/^0x[a-fA-F0-9]{40}$/, "Invalid recipientAddress"),
+  recipientLabel: z.string().trim().max(64).optional(),
+  txHash: z.string().regex(/^0x[a-fA-F0-9]{64}$/, "Invalid txHash"),
+});
+
+export type AiReceiptData = z.infer<typeof saveSessionReceiptZodSchema>;
+
+export class SaveSessionReceiptRequestDto {
+  @ApiProperty({ example: "5" })
+  amount: string;
+
+  @ApiProperty({ example: "5.00" })
+  recipientReceives: string;
+
+  @ApiProperty({ example: "0.50" })
+  serviceFee: string;
+
+  @ApiProperty({ example: "5.50" })
+  totalUserDebit: string;
+
+  @ApiProperty({ example: false })
+  feeInclusive: boolean;
+
+  @ApiProperty({ example: "tUSDC" })
+  tokenSymbol: string;
+
+  @ApiProperty({ example: "0x71c7656ec7ab88b098defb751b7401b5f6d8976f" })
+  recipientAddress: string;
+
+  @ApiPropertyOptional({ example: "@alex" })
+  recipientLabel?: string;
+
+  @ApiProperty({
+    example:
+      "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  })
+  txHash: string;
+}
+
+export class AiSessionSummaryDto {
+  @ApiProperty({ example: "default" })
+  sessionId: string;
+
+  @ApiProperty({ example: "Send 5 tUSDC to @alex" })
+  preview: string;
+
+  @ApiProperty({ example: 4 })
+  messageCount: number;
+
+  @ApiPropertyOptional({
+    enum: ["transaction_completed", "chat_too_long"],
+  })
+  endedReason?: "transaction_completed" | "chat_too_long";
+
+  @ApiProperty({ example: "2026-12-24T12:00:00.000Z" })
+  updatedAt: string;
+}
+
+export class AiSessionsListResponseDto {
+  @ApiProperty({ type: [AiSessionSummaryDto] })
+  sessions: AiSessionSummaryDto[];
+}
 
 export type AiReceiveCardData = {
   type: "receive";
@@ -159,6 +233,11 @@ export class AiChatResponseDto {
       "True when the chat session has reached its turn limit and the user should start a new chat.",
   })
   sessionLimitReached?: boolean;
+
+  @ApiPropertyOptional({
+    enum: ["transaction_completed", "chat_too_long"],
+  })
+  endedReason?: "transaction_completed" | "chat_too_long";
 }
 
 export class AiHistoryResponseDto {
@@ -173,6 +252,7 @@ export class AiHistoryResponseDto {
     text: string;
     cardType?: string;
     card?: AiInlineCardData;
+    receipt?: AiReceiptData;
     createdAt: string;
   }[];
 
@@ -182,4 +262,9 @@ export class AiHistoryResponseDto {
       "True when the chat session has reached its turn limit and the user should start a new chat.",
   })
   sessionLimitReached?: boolean;
+
+  @ApiPropertyOptional({
+    enum: ["transaction_completed", "chat_too_long"],
+  })
+  endedReason?: "transaction_completed" | "chat_too_long";
 }
