@@ -89,6 +89,26 @@ export interface BridgeQuoteCardData {
   amount: string;
   estimatedFeeWei: string;
   summary: string;
+  amountBaseUnits?: string;
+  recipientAddress?: string;
+  destinationDomain?: number;
+  quoteSource?: "onchain" | "estimate_unavailable";
+  network?: "mainnet" | "testnet";
+  transactions?: { to: string; value: string; data: string }[];
+}
+
+export interface PaymentLinkCardData {
+  type: "payment_link";
+  intentCode: string;
+  shareUrl: string;
+  deepLink: string;
+  symbol: string;
+  amount: string;
+  sourceChain: string;
+  recipientAddress: string;
+  memo?: string;
+  expiresAt: string;
+  status: string;
 }
 
 export interface MiniAppCardData {
@@ -117,6 +137,7 @@ export type AiInlineCardData =
   | HistoryCardData
   | ReceiveCardData
   | BridgeQuoteCardData
+  | PaymentLinkCardData
   | MiniAppCardData
   | GoalCardData;
 

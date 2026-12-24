@@ -7,6 +7,7 @@ export interface BalanceHeaderTokenItem {
   symbol: string;
   balance?: string;
   value?: string;
+  isLegacy?: boolean;
 }
 
 interface BalanceHeaderPillProps {
@@ -104,42 +105,88 @@ export const BalanceHeaderPill: React.FC<BalanceHeaderPillProps> = ({
       </View>
     </View>
 
-    {drawerOpen && (
-      <View className="bg-secondary-200 border border-white/10 rounded-2xl px-4 py-3 mt-2">
-        {tokens.map((t, idx) => (
-          <View
-            key={t.address ?? t.symbol}
-            className={`flex-row items-center justify-between py-1.5 ${
-              idx > 0 ? "border-t border-white/10" : ""
-            }`}
-          >
-            <Text className="text-white text-xs font-p_medium_500">
-              {t.symbol}
-            </Text>
-            <Text className="text-grey text-xs font-i_regular_400">
-              {balanceVisible ? `${t.balance ?? "0.00"} (${t.value || "$0.00"})` : "••••"}
-            </Text>
+    {drawerOpen && (() => {
+      const activeTokens = tokens.filter((t) => !t.isLegacy);
+      const legacyTokensWithBalance = tokens.filter(
+        (t) => t.isLegacy && parseFloat(t.balance ?? "0") > 0
+      );
+
+      return (
+        <View className="bg-secondary-200 border border-white/10 rounded-2xl px-4 py-3 mt-2">
+          {activeTokens.map((t, idx) => (
+            <View
+              key={t.address ?? t.symbol}
+              className={`flex-row items-center justify-between py-1.5 ${
+                idx > 0 ? "border-t border-white/10" : ""
+              }`}
+            >
+              <Text className="text-white text-xs font-p_medium_500">
+                {t.symbol}
+              </Text>
+              <Text className="text-grey text-xs font-i_regular_400">
+                {balanceVisible
+                  ? `${t.balance ?? "0.00"} (${t.value || "$0.00"})`
+                  : "••••"}
+              </Text>
+            </View>
+          ))}
+
+          {legacyTokensWithBalance.length > 0 && (
+            <View className="mt-2 pt-2 border-t border-white/10">
+              <View className="bg-[#EFEDCE1A] border border-champagne/30 rounded-xl px-3 py-2">
+                <View className="flex-row items-center gap-1.5 mb-1">
+                  <Ionicons
+                    name="information-circle-outline"
+                    size={14}
+                    color="#EFEDCE"
+                  />
+                  <Text className="text-champagne text-[11px] font-p_semibold_600">
+                    Legacy Tokens (Read-Only)
+                  </Text>
+                </View>
+                <Text className="text-grey-100 text-[10px] font-i_regular_400 mb-1.5">
+                  These older wrapped balances stay visible here for reference.
+                  Use Hyperlane USDC or USDT for new transfers.
+                </Text>
+                {legacyTokensWithBalance.map((t) => (
+                  <View
+                    key={t.address ?? t.symbol}
+                    className="flex-row items-center justify-between py-0.5"
+                  >
+                    <Text className="text-grey text-[11px] font-p_medium_500">
+                      {t.symbol}
+                    </Text>
+                    <Text className="text-grey text-[11px] font-i_regular_400">
+                      {balanceVisible
+                        ? `${t.balance ?? "0.00"} (${t.value || "$0.00"})`
+                        : "••••"}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          )}
+
+          <View className="flex-row gap-2 mt-2 pt-2 border-t border-white/10">
+            <TouchableOpacity
+              onPress={onSendPress}
+              className="flex-1 bg-[#EFEDCE1A] rounded-xl py-2 items-center"
+            >
+              <Text className="text-blue-100 text-xs font-b_semibold_600">
+                Send
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={onActivityPress}
+              className="flex-1 bg-[#EFEDCE1A] rounded-xl py-2 items-center"
+            >
+              <Text className="text-champagne text-xs font-b_semibold_600">
+                Activity
+              </Text>
+            </TouchableOpacity>
           </View>
-        ))}
-        <View className="flex-row gap-2 mt-2 pt-2 border-t border-white/10">
-          <TouchableOpacity
-            onPress={onSendPress}
-            className="flex-1 bg-[#EFEDCE1A] rounded-xl py-2 items-center"
-          >
-            <Text className="text-blue-100 text-xs font-b_semibold_600">
-              Send
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={onActivityPress}
-            className="flex-1 bg-[#EFEDCE1A] rounded-xl py-2 items-center"
-          >
-            <Text className="text-champagne text-xs font-b_semibold_600">
-              Activity
-            </Text>
-          </TouchableOpacity>
         </View>
-      </View>
-    )}
+      );
+    })()}
   </View>
 );

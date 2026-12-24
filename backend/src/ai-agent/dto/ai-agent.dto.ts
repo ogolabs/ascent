@@ -169,6 +169,26 @@ export type AiBridgeQuoteCardData = {
   amount: string;
   estimatedFeeWei: string;
   summary: string;
+  amountBaseUnits?: string;
+  recipientAddress?: string;
+  destinationDomain?: number;
+  quoteSource?: "onchain" | "estimate_unavailable";
+  network?: "mainnet" | "testnet";
+  transactions?: { to: string; value: string; data: string }[];
+};
+
+export type AiPaymentLinkCardData = {
+  type: "payment_link";
+  intentCode: string;
+  shareUrl: string;
+  deepLink: string;
+  symbol: string;
+  amount: string;
+  sourceChain: string;
+  recipientAddress: string;
+  memo?: string;
+  expiresAt: string;
+  status: string;
 };
 
 export type AiMiniAppCardData = {
@@ -197,6 +217,7 @@ export type AiInlineCardData =
   | AiHistoryCardData
   | AiReceiveCardData
   | AiBridgeQuoteCardData
+  | AiPaymentLinkCardData
   | AiMiniAppCardData
   | AiGoalCardData;
 

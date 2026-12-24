@@ -28,6 +28,7 @@ import { GoalCard } from "@/components/ai/GoalCard";
 import { HistoryCard } from "@/components/ai/HistoryCard";
 import { MiniAppCard } from "@/components/ai/MiniAppCard";
 import { PastChatsModal } from "@/components/ai/PastChatsModal";
+import { PaymentLinkCard } from "@/components/ai/PaymentLinkCard";
 import { ReceiptCard, type InlineReceiptData } from "@/components/ai/ReceiptCard";
 import { ReceiveCard } from "@/components/ai/ReceiveCard";
 import { TransferConfirmCard } from "@/components/ai/TransferConfirmCard";
@@ -474,6 +475,8 @@ export default function AiCommandScreen() {
         );
       case "bridge_quote":
         return <BridgeQuoteCard data={card} />;
+      case "payment_link":
+        return <PaymentLinkCard data={card} />;
       case "mini_app":
         return <MiniAppCard data={card} />;
       case "goal":

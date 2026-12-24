@@ -229,6 +229,28 @@ export function matchLocalIntent(message: string): LocalIntentMatch {
     return { kind: "tool", name: "getTransactionHistory", args: { limit: 5 } };
   }
 
+  // Shareable cross-chain payment link: "request 25 usdc from base", "create payment link for 50 usdc from ethereum"
+  const paymentLinkMatch = trimmed.match(
+    /(?:create\s+(?:a\s+)?payment\s+link\s+(?:for\s+)?|payment\s+link\s+(?:for\s+)?|request\s+)\$?(\d+(?:\.\d{1,6})?)\s*([a-zA-Z]{3,6})?\s+from\s+(ethereum|base|avalanche)(?:\s+(?:for|note|memo)\s+(.{1,80}))?/i
+  );
+  if (paymentLinkMatch) {
+    const rawToken = paymentLinkMatch[2]?.toUpperCase();
+    const memo = paymentLinkMatch[4]?.replace(/[.,!?]+$/, "").trim();
+    return {
+      kind: "tool",
+      name: "createPaymentLink",
+      args: {
+        amount: paymentLinkMatch[1],
+        tokenSymbol:
+          rawToken && ["USDC", "USDT", "TUSDC", "TUSDT"].includes(rawToken)
+            ? rawToken
+            : "USDC",
+        sourceChain: paymentLinkMatch[3].toLowerCase(),
+        ...(memo ? { memo } : {}),
+      },
+    };
+  }
+
   const bridgeMatch = trimmed.match(
     /bridge\s+\$?(\d+(?:\.\d{1,6})?)\s*([a-zA-Z]{3,6})?\s+(?:to\s+)?(ethereum|base|avalanche)/i
   );
