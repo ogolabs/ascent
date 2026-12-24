@@ -1,71 +1,50 @@
 import React from "react";
-import { View, Text} from "react-native";
-import GradientButton from "@/components/GradientButton";
-
-import { usePrivy } from "@privy-io/expo";
+import { View, Text } from "react-native";
 import { useRouter } from "expo-router";
+import GradientButton from "@/components/GradientButton";
+import { useAuth } from "@/contexts/AuthContext";
 
 /**
- * ErrorScreen component to display when authentication errors occur
- * @param {Object} props
- * @param {Error} props.error - The error object from AuthBoundary
+ * ErrorScreen component to display when authentication errors occur.
  */
 export function ErrorScreen({ error }: { error: Error }) {
-    
-  const { isReady, user, logout } = usePrivy();
+  const { isReady, user, logout } = useAuth();
   const router = useRouter();
 
   const handleTryAgain = async () => {
     try {
-      if (isReady) {
-        if (user) {
-          // If user is logged in but there's an error, logout and redirect
-          await logout();
-        }
-        // Navigate back to sign-in screen (same as your onboarding navigation)
-        router.replace("/(auth)/sign-in");
-      } else {
-        // If Privy is not ready, just navigate to sign-in
-        router.replace("/(auth)/sign-in");
+      if (isReady && user) {
+        await logout();
       }
-    } catch (error) {
-      console.error('Failed to handle retry:', error);
-      // Fallback navigation - go to root if auth routes don't work
+      router.replace("/(auth)/sign-in");
+    } catch (err) {
+      console.error("Failed to handle retry:", err);
       router.replace("/");
     }
   };
 
   return (
     <View className="flex-1 justify-center items-center bg-primary p-6">
-      {/* Subtle animated background */}
-      <View className="absolute inset-0 w-full h-full opacity-20 bg-gradient-to-br from-[#5CC6FF] to-[#EFEDCE]" />
-      
-      {/* Main card */}
-      <View className="w-full max-w-sm items-center p-8 rounded-2xl bg-primary border border-[#5CC6FF]/20 shadow-xl z-10 space-y-6">
-        {/* Header */}
-        <View className="items-center space-y-2">
-          <Text className="text-3xl font-p_semibold_600 text-[#EFEDCE]">
-            Server Error
+      <View className="w-full max-w-sm items-center p-8 rounded-2xl bg-primary border border-[#5CC6FF]/20 shadow-xl z-10">
+        <View className="items-center mb-4">
+          <Text className="text-3xl font-p_semibold_600 text-champagne mb-2">
+            Something Went Wrong
           </Text>
-          
           <View className="h-0.5 w-16 bg-[#5CC6FF]/50 rounded-full" />
         </View>
-        
-        {/* Error message */}
-        <Text className="text-base text-center text-[#EFEDCE]/80 font-i_regular_400 leading-6 mb-4">
-          {error?.message || "An unexpected error occurred during authentication"}
+
+        <Text className="text-base text-center text-[#EFEDCE]/80 font-i_regular_400 leading-6 mb-6">
+          {error?.message ||
+            "An unexpected error occurred during authentication."}
         </Text>
-        
-        {/* Actions */}
-        <View className="w-full space-y-4">
+
+        <View className="w-full">
           <GradientButton
             onPress={handleTryAgain}
             colors={["#EFEDCE", "#5CC6FF"]}
             style={{ width: "100%" }}
           >
-            <Text className="text-[#1e2a4a] font-b_semibold_600">
-              Try Again
-            </Text>
+            <Text className="text-blue-200 font-b_semibold_600">Try Again</Text>
           </GradientButton>
         </View>
       </View>

@@ -1,7 +1,6 @@
 import icons from "@/constants/icons";
 import { LogoutModalProps } from "@/types/interfaces";
-import { Image, TouchableOpacity } from "react-native";
-import { Modal, Text, View } from "react-native";
+import { Image, Modal, Text, TouchableOpacity, View } from "react-native";
 
 const LogoutModal: React.FC<LogoutModalProps> = ({
   visible,
@@ -33,8 +32,7 @@ const LogoutModal: React.FC<LogoutModalProps> = ({
           {/* Buttons */}
           <TouchableOpacity
             onPress={onConfirm}
-            className="rounded-xl py-4 px-4 mt-5 mb-3"
-            style={{ backgroundColor: '#E53E3E' }}
+            className="bg-destructive rounded-xl py-4 px-4 mt-5 mb-3"
           >
             <Text className="text-white font-medium text-center text-base">
               Logout

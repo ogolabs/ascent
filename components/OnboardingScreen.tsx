@@ -1,27 +1,30 @@
-import { View, Text, Image, TouchableOpacity, StyleSheet } from "react-native";
+import {
+  View,
+  Text,
+  Image,
+  TouchableOpacity,
+  StyleSheet,
+  Animated,
+} from "react-native";
 import React, { useEffect, useRef, useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Redirect, useRouter } from "expo-router";
-import { useLoginWithEmail, useLoginWithOAuth, usePrivy } from "@privy-io/expo";
-import { Animated } from "react-native";
+import { useAuth } from "@/contexts/AuthContext";
 import PagerView from 'react-native-pager-view';
-import { WalletLoginLoader } from "./WalletLoginLoader";
 
 const OnboardingScreen = () => {
-  const { isReady, user } = usePrivy();
-  const { state: oauthState } = useLoginWithOAuth();
-  const { state: emailLoginState } = useLoginWithEmail();
+  const { isReady, user } = useAuth();
   
   const router = useRouter();
   const [currentPage, setCurrentPage] = useState(0);
   const pagerRef = useRef<PagerView>(null);
 
   // Animation for background fade-in
-  const backgroundOpacity = useRef(new Animated.Value(0)).current;
+  const [backgroundOpacity] = useState(() => new Animated.Value(0));
   
   // Animation values for content
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(50)).current;
+  const [fadeAnim] = useState(() => new Animated.Value(0));
+  const [slideAnim] = useState(() => new Animated.Value(50));
 
   // Onboarding data
   const onboardingData = [
@@ -33,14 +36,16 @@ const OnboardingScreen = () => {
     },
     {
       id: 2,
-      title: "Email-based Creation",
-      description: "Create a secure wallet using just your email - no seed phrase needed.",
+      title: "Simple Social Sign-In",
+      description:
+        "Sign in with Google. No seed phrase to write down or lose.",
       image: require("../assets/images/onboarding-2.gif"),
     },
     {
       id: 3,
-      title: "Send & Receive ETN",
-      description: "Build credit scores, seamlessly manage ETN, stablecoins, and more on the Electroneum Smart Chain.",
+      title: "Ethical Digital Dollars",
+      description:
+        "Send and spend stablecoins globally — zero gas fees, zero interest.",
       image: require("../assets/images/onboarding-3.gif"),
     },
   ];
@@ -68,7 +73,7 @@ const OnboardingScreen = () => {
         useNativeDriver: true,
       }),
     ]).start();
-  }, []);
+  }, [backgroundOpacity, fadeAnim, slideAnim]);
 
   // Animate content when page changes
   useEffect(() => {
@@ -87,7 +92,7 @@ const OnboardingScreen = () => {
         useNativeDriver: true,
       }),
     ]).start();
-  }, [currentPage]);
+  }, [currentPage, fadeAnim, slideAnim]);
 
   const handleNext = () => {
     if (currentPage < onboardingData.length - 1) {
@@ -107,12 +112,6 @@ const OnboardingScreen = () => {
     router.push("/(auth)/sign-in");
   };
 
-
-  if (
-    isReady && (oauthState.status === "loading" ||
-    emailLoginState.status === "submitting-code")
-  )
-    return <WalletLoginLoader />;
 
   if (isReady && user) return <Redirect href="/(tabs)/home" />;
 

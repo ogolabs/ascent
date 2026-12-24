@@ -1,61 +1,18 @@
-import React, { useState, useEffect, useRef } from "react";
-import { AppState, View, Text, Pressable, ActivityIndicator, Alert, Platform } from "react-native";
+import React, { useState, useEffect, useRef, useCallback } from "react";
+import { AppState, View, Text, Pressable, ActivityIndicator, Platform, Image } from "react-native";
 import * as SecureStore from "expo-secure-store";
 import * as LocalAuthentication from "expo-local-authentication";
 import { router } from "expo-router";
 import GradientButton from "@/components/GradientButton";
-import { Image } from "react-native";
-import { Ionicons, MaterialIcons } from '@expo/vector-icons';
+import { MaterialIcons } from "@expo/vector-icons";
 
 const BiometricUnlockOverlay = ({ onUnlock }: { onUnlock: () => void }) => {
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [biometricType, setBiometricType] = useState<"face" | "fingerprint" | "devicePin" | null>(null);
 
-  const lockTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const lockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    checkBiometricAvailability();
-    handleBiometricAuth(); // Try immediately on mount
-    
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        // Clear any existing timer when app becomes active
-        if (lockTimerRef.current) {
-          clearTimeout(lockTimerRef.current);
-          lockTimerRef.current = null;
-        }
-        handleBiometricAuth();
-      }
-    });
-
-    return () => {
-      if (lockTimerRef.current) {
-        clearTimeout(lockTimerRef.current);
-      }
-      subscription.remove();
-    };
-  }, []);
-
-  const checkBiometricAvailability = async () => {
-    const hasHardware = await LocalAuthentication.hasHardwareAsync();
-    const isEnrolled = await LocalAuthentication.isEnrolledAsync();
-    
-    if (!hasHardware || !isEnrolled) {
-      setBiometricType("devicePin");
-      return;
-    }
-
-    const supportedTypes = await LocalAuthentication.supportedAuthenticationTypesAsync();
-    if (supportedTypes.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)) {
-      setBiometricType("face");
-    } else if (supportedTypes.includes(LocalAuthentication.AuthenticationType.FINGERPRINT)) {
-      setBiometricType("fingerprint");
-    } else {
-      setBiometricType("devicePin");
-    }
-  };
-
-  const handleBiometricAuth = async () => {
+  const handleBiometricAuth = useCallback(async () => {
     try {
       setIsAuthenticating(true);
       const result = await LocalAuthentication.authenticateAsync({
@@ -74,7 +31,84 @@ const BiometricUnlockOverlay = ({ onUnlock }: { onUnlock: () => void }) => {
     } finally {
       setIsAuthenticating(false);
     }
-  };
+  }, [onUnlock]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void (async () => {
+      const hasHardware = await LocalAuthentication.hasHardwareAsync();
+      const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+
+      if (cancelled) return;
+
+      if (!hasHardware || !isEnrolled) {
+        setBiometricType("devicePin");
+        return;
+      }
+
+      const supportedTypes =
+        await LocalAuthentication.supportedAuthenticationTypesAsync();
+      if (cancelled) return;
+
+      if (
+        supportedTypes.includes(
+          LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION
+        )
+      ) {
+        setBiometricType("face");
+      } else if (
+        supportedTypes.includes(
+          LocalAuthentication.AuthenticationType.FINGERPRINT
+        )
+      ) {
+        setBiometricType("fingerprint");
+      } else {
+        setBiometricType("devicePin");
+      }
+    })();
+
+    void (async () => {
+      try {
+        setIsAuthenticating(true);
+        const result = await LocalAuthentication.authenticateAsync({
+          promptMessage: "Unlock your wallet",
+          disableDeviceFallback: false,
+          cancelLabel: "Use PIN instead",
+        });
+
+        if (!cancelled && result.success) {
+          await SecureStore.setItemAsync("isLocked", "false");
+          onUnlock();
+          router.replace("/(tabs)/home");
+        }
+      } catch (error) {
+        console.error("Authentication error:", error);
+      } finally {
+        if (!cancelled) {
+          setIsAuthenticating(false);
+        }
+      }
+    })();
+
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        if (lockTimerRef.current) {
+          clearTimeout(lockTimerRef.current);
+          lockTimerRef.current = null;
+        }
+        void handleBiometricAuth();
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      if (lockTimerRef.current) {
+        clearTimeout(lockTimerRef.current);
+      }
+      subscription.remove();
+    };
+  }, [handleBiometricAuth, onUnlock]);
 
   const handleDevicePinAuth = async () => {
     try {

@@ -1,5 +1,5 @@
 
-import { Token, TokenListProps } from "@/types/interfaces";
+import { TokenListProps } from "@/types/interfaces";
 import React from "react";
 import { View, Text, Image, TouchableOpacity } from "react-native";
 
@@ -31,7 +31,7 @@ const TokenList: React.FC<TokenListProps> = ({ tokens, onTokenPress }) => {
           </View>
           <View className="items-end">
             <Text className="text-white text-base font-p_medium_500">
-              {parseFloat(token.amount.split(" ")[0]).toFixed(2)} {token.symbol}
+              {parseFloat((token.amount ?? token.balance ?? "0").split(" ")[0]).toFixed(2)} {token.symbol}
             </Text>
             <Text className="text-grey-100 text-xs font-p_semibold_600">
               ${parseFloat(token.value.substring(1)).toFixed(2)}

@@ -10,6 +10,8 @@ web-build/
 expo-env.d.ts
 
 # Native
+/android
+/ios
 .kotlin/
 *.orig.*
 *.jks
@@ -36,3 +38,17 @@ yarn-error.*
 
 # typescript
 *.tsbuildinfo
+
+# Local AI agent & skills tooling
+.agents/
+.claude/
+.jazz/
+.kode/
+.lingma/
+.moxby/
+.neovate/
+.terramind/
+.tinycloud/
+.trae/
+/data/skills/
+skills-lock.json

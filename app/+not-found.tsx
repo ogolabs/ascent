@@ -20,12 +20,12 @@ export default function NotFoundScreen() {
         
         {/* Show the route that wasn't found */}
         <Text className="mt-2 text-gray-600 text-center">
-          The route "{pathname}" does not exist in this app.
+          The route &quot;{pathname}&quot; does not exist in this app.
         </Text>
         
         {/* Description */}
         <Text className="mt-4 text-center text-gray-500">
-          The page you're looking for might have been removed, had its name changed, or is temporarily unavailable.
+          The page you&apos;re looking for might have been removed, had its name changed, or is temporarily unavailable.
         </Text>
         
         {/* Link back to home */}

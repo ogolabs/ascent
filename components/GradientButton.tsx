@@ -1,7 +1,6 @@
 import React from 'react';
 import { Pressable, Text, ActivityIndicator, PressableProps, StyleProp, ViewStyle } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { LinearGradientProps } from 'expo-linear-gradient';
+import { LinearGradient, LinearGradientProps } from 'expo-linear-gradient';
 
 interface GradientButtonProps extends PressableProps {
   loading?: boolean;

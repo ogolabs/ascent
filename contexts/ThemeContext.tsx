@@ -1,6 +1,6 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import * as SecureStore from 'expo-secure-store';
-import { Appearance } from 'react-native';
+import React, { createContext, use, useEffect, useState } from "react";
+import * as SecureStore from "expo-secure-store";
+import { Appearance } from "react-native";
 
 type ThemeContextType = {
   darkMode: boolean;
@@ -8,36 +8,33 @@ type ThemeContextType = {
 };
 
 const ThemeContext = createContext<ThemeContextType>({
-  darkMode: false,
+  darkMode: true,
   toggledarkMode: () => {},
 });
 
-export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [darkMode, setdarkMode] = useState<boolean>(false);
+export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
+  // Dark Navy (#0F214D) is Ascent's signature default theme
+  const [darkMode, setdarkMode] = useState<boolean>(true);
 
   useEffect(() => {
-    // Load saved theme preference
     const loadTheme = async () => {
       try {
-        const savedTheme = await SecureStore.getItemAsync('themePreference');
+        const savedTheme = await SecureStore.getItemAsync("themePreference");
         if (savedTheme) {
-          setdarkMode(savedTheme === 'dark');
-        } else {
-          // Default to system preference if no saved preference
-          setdarkMode(Appearance.getColorScheme() === 'dark');
+          setdarkMode(savedTheme === "dark");
         }
       } catch (error) {
-        console.error('Error loading theme:', error);
+        console.error("Error loading theme:", error);
       }
     };
     loadTheme();
 
-    // Listen for system theme changes
     const subscription = Appearance.addChangeListener(({ colorScheme }) => {
-      // Only change if user hasn't set a preference
-      SecureStore.getItemAsync('themePreference').then((savedTheme) => {
-        if (!savedTheme) {
-          setdarkMode(colorScheme === 'dark');
+      SecureStore.getItemAsync("themePreference").then((savedTheme) => {
+        if (!savedTheme && colorScheme) {
+          setdarkMode(colorScheme === "dark");
         }
       });
     });
@@ -48,14 +45,13 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const toggledarkMode = async () => {
     const newMode = !darkMode;
     setdarkMode(newMode);
-    await SecureStore.setItemAsync('themePreference', newMode ? 'dark' : 'light');
+    await SecureStore.setItemAsync(
+      "themePreference",
+      newMode ? "dark" : "light"
+    );
   };
 
-  return (
-    <ThemeContext.Provider value={{ darkMode, toggledarkMode }}>
-      {children}
-    </ThemeContext.Provider>
-  );
+  return <ThemeContext value={{ darkMode, toggledarkMode }}>{children}</ThemeContext>;
 };
 
-export const useTheme = () => useContext(ThemeContext);
+export const useTheme = () => use(ThemeContext);
