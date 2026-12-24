@@ -1,19 +1,17 @@
 import React, { useState } from "react";
 import { useFonts } from "expo-font";
 import { Slot } from "expo-router";
-import { PrivyProvider } from "@privy-io/expo";
-import {  electroneum } from "viem/chains";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { StatusBar } from "react-native";
 import "react-native-reanimated";
 import "../global.css";
 import AnimatedSplash from "@/components/AnimatedSplash";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { StatusBar } from "react-native";
+import { AuthProvider } from "@/contexts/AuthContext";
+import { ThemeProvider } from "@/contexts/ThemeContext";
 
-// Create a client
-const queryClient = new QueryClient()
+const queryClient = new QueryClient();
 
 export default function RootLayout() {
-
   const [showSplash, setShowSplash] = useState(true);
   const [loaded] = useFonts({
     // Poppins fonts
@@ -43,26 +41,13 @@ export default function RootLayout() {
   }
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <PrivyProvider
-        appId={process.env.EXPO_PUBLIC_PRIVY_APP_ID as string}
-        clientId={process.env.EXPO_PUBLIC_PRIVY_CLIENT_ID}
-        supportedChains={[electroneum]}
-        config={{
-          embedded: {
-            ethereum: {
-              createOnLogin: "users-without-wallets",
-            },
-          },
-        }}
-      >
-        <Slot />
-        <StatusBar
-        barStyle="light-content"
-        className="bg-primary"
-      />
-      </PrivyProvider>
-    </QueryClientProvider>
-
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <Slot />
+          <StatusBar barStyle="light-content" />
+        </AuthProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }

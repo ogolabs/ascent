@@ -1,6 +1,6 @@
 import { WalletAccount } from "@/types/types";
 import { truncateWalletAddress } from "@/utils/utils";
-import { usePrivy } from "@privy-io/expo";
+import { useAuth } from "@/contexts/AuthContext";
 import React, { useState } from "react";
 import {
   Image,
@@ -19,15 +19,14 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import Feather from "@expo/vector-icons/Feather";
 import GradientText from "@/components/GradientText";
 import { Token } from "@/types/interfaces";
-import { router, useNavigation } from "expo-router";
+import { router } from "expo-router";
 import { getActionButtons } from "@/constants/actionButtons";
 import SendTokensModal from "@/modals/SendTokensModal/SendTokensModal";
 import { useTokenBalances } from "@/hooks/useTokenBalances";
 import QRCodeScanner from "@/components/QRScanner";
 
 export default function HomeScreen() {
-  const navigation = useNavigation();
-  const { user } = usePrivy();
+  const { user } = useAuth();
 
   const [balanceVisible, setBalanceVisible] = useState<boolean>(true);
   const [showSendTokensModal, setShowSendTokensModal] = useState<boolean>(false);
@@ -41,6 +40,9 @@ export default function HomeScreen() {
   const googleEmail = googleAccount?.email;
   const googleName = googleAccount?.name;
   const googleFirstName = googleName ? googleName.split(" ")[0] : null;
+  const avatarInitials = (googleFirstName || googleEmail || "A")
+    .slice(0, 1)
+    .toUpperCase();
 
   const walletAccount = user?.linked_accounts.find(
     (account) => account.type === "wallet"
@@ -53,7 +55,6 @@ export default function HomeScreen() {
     data: tokenData,
     isLoading,
     isError,
-    error,
     refetch,
     isRefetching,
   } = useTokenBalances(walletAddress, {
@@ -136,12 +137,12 @@ export default function HomeScreen() {
           activeOpacity={0.7}
         >
           <View className="relative">
-            <Image
-              source={require("../../assets/images/HolaPow1.jpeg")}
-              className="w-11 h-11 rounded-full"
-              style={{ resizeMode: "cover" }}
-            />
-            <View className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 rounded-full border-2 border-primary" />
+            <View className="w-11 h-11 rounded-full bg-secondary-200 border border-blue-100 items-center justify-center">
+              <Text className="text-white font-p_semibold_600 text-base">
+                {avatarInitials}
+              </Text>
+            </View>
+            <View className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green rounded-full border-2 border-primary" />
           </View>
           <View className="flex-1">
             <Text
@@ -154,7 +155,7 @@ export default function HomeScreen() {
               className="text-xs font-i_light_300 text-white/70"
               numberOfLines={1}
             >
-              Welcome, let's enjoy DeFi
+              Ethical digital dollars, zero gas.
             </Text>
           </View>
         </TouchableOpacity>
@@ -208,7 +209,7 @@ export default function HomeScreen() {
               ) : (
                 <Text className="text-3xl font-p_semibold_600 text-white">
                   {balanceVisible
-                    ? `$ ${tokenData?.totalBalance?.toFixed(2) || "$ 0.00"}`
+                    ? `$ ${(tokenData?.totalBalance ?? 0).toFixed(2)}`
                     : "•••••••"}
                 </Text>
               )}
@@ -275,7 +276,7 @@ export default function HomeScreen() {
               <GradientText
                 colors={["#5CC6FF", "#EFEDCE"]}
                 style={{
-                  fontFamily: "font-p_regular_400",
+                  fontFamily: "Poppins-Regular",
                   textAlign: "center",
                 }}
               >
@@ -286,7 +287,7 @@ export default function HomeScreen() {
               colors={["#5CC6FF", "#EFEDCE"]}
               style={{
                 fontSize: 14,
-                fontFamily: "font-p_regular_400",
+                fontFamily: "Poppins-Regular",
                 textAlign: "center",
               }}
             >
@@ -439,7 +440,6 @@ export default function HomeScreen() {
           onRefresh={handleRefresh}
           refreshing={isRefetching}
           contentContainerStyle={{ paddingBottom: 20 }}
-          ItemSeparatorComponent={null}
         />
       </View>
 
@@ -454,7 +454,7 @@ export default function HomeScreen() {
       <SendTokensModal
         visible={showSendTokensModal}
         onClose={handleSendTokensModalClose}
-        navigation={navigation}
+        navigation={router}
         initialRecipientAddress={scannedAddress}
       />
     </SafeAreaView>

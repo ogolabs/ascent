@@ -112,7 +112,7 @@ const TransactionPreview: React.FC<
         }}
       >
         {/* Header */}
-        <Text className="text-white text-lg text-center font-p-font-i_regular_400_500 mb-10">
+        <Text className="text-white text-lg text-center font-p_medium_500 mb-10">
           Confirm Transaction
         </Text>
 

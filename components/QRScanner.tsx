@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -30,13 +30,7 @@ const QRCodeScanner: React.FC<QRCodeScannerProps> = ({
   const [scanned, setScanned] = useState(false);
   const [flashOn, setFlashOn] = useState(false);
 
-  useEffect(() => {
-    if (visible) {
-      setScanned(false);
-    }
-  }, [visible]);
-
-  const requestCameraPermission = async () => {
+  const requestCameraPermission = useCallback(async () => {
     const { granted } = await requestPermission();
     if (!granted) {
       Alert.alert(
@@ -46,13 +40,13 @@ const QRCodeScanner: React.FC<QRCodeScannerProps> = ({
       );
       onClose();
     }
-  };
+  }, [requestPermission, onClose]);
 
   useEffect(() => {
     if (visible && !permission?.granted) {
-      requestCameraPermission();
+      void requestCameraPermission();
     }
-  }, [visible, permission]);
+  }, [visible, permission, requestCameraPermission]);
 
   const handleBarcodeScanned = ({ type, data }: { type: string; data: string }) => {
     if (scanned) return;
@@ -127,8 +121,13 @@ const QRCodeScanner: React.FC<QRCodeScannerProps> = ({
   }
 
   return (
-    <Modal visible={visible} transparent animationType="slide">
-      <StatusBar barStyle="light-content" backgroundColor="black" />
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onShow={() => setScanned(false)}
+    >
+      <StatusBar barStyle="light-content" />
       <View style={{ flex: 1, backgroundColor: 'black' }}>
         {/* Header */}
         <View style={{

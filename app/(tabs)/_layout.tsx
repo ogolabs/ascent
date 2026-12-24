@@ -5,7 +5,7 @@ import Entypo from "@expo/vector-icons/Entypo";
 import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import AntDesign from "@expo/vector-icons/AntDesign";
-import { AuthBoundary } from "@privy-io/expo";
+import { AuthBoundary } from "@/contexts/AuthContext";
 import { FullScreenLoader } from "@/components/FullScreenLoader";
 import { ErrorScreen } from "@/components/ErrorScreen";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -41,7 +41,7 @@ const TABS: TabConfig[] = [
   {
     name: "dapps",
     title: "DApps",
-    icon: (color) => <AntDesign name="appstore-o" size={24} color={color} />,
+    icon: (color) => <AntDesign name="appstore" size={24} color={color} />,
   },
   {
     name: "settings",
@@ -52,7 +52,7 @@ const TABS: TabConfig[] = [
 
 export default function TabLayout() {
   const [isLocked, setIsLocked] = useState(false);
-  const [isInitialized, setIsInitialized] = useState(false);
+  const [, setIsInitialized] = useState(false);
   const { appStateVisible } = useAppStateLock();
 
   useEffect(() => {
@@ -103,10 +103,7 @@ export default function TabLayout() {
 
   return (
     <>
-      <StatusBar
-        barStyle={"light-content"}
-        className="bg-primary"
-      />
+      <StatusBar barStyle="light-content" />
       <AuthBoundary
         loading={<FullScreenLoader />}
         error={(error) => <ErrorScreen error={error} />}
@@ -139,7 +136,7 @@ export default function TabLayout() {
               name={tab.name}
               options={{
                 title: tab.title,
-                tabBarIcon: ({ color }) => tab.icon(color),
+                tabBarIcon: ({ color }) => tab.icon(String(color)),
               }}
             />
           ))}

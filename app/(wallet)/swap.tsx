@@ -1,15 +1,11 @@
-import { useTheme } from '@/contexts/ThemeContext';
-import React from 'react'
-import { View, Text, SafeAreaView } from 'react-native'
+import React from "react";
+import { Text } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function Swap() {
-  
-
   return (
-    <SafeAreaView className="flex-1 bg-primary">
-
-      <Text className="text-white">Swap</Text>
-
+    <SafeAreaView className="flex-1 bg-primary p-4">
+      <Text className="text-white text-lg font-p_semibold_600">Swap</Text>
     </SafeAreaView>
-  )
+  );
 }

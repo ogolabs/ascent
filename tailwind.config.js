@@ -1,6 +1,10 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: ["./app/**/*.{js,jsx,ts,tsx}", "./components/**/*.{js,jsx,ts,tsx}"],
+  content: [
+    "./app/**/*.{js,jsx,ts,tsx}",
+    "./components/**/*.{js,jsx,ts,tsx}",
+    "./modals/**/*.{js,jsx,ts,tsx}",
+  ],
   presets: [require("nativewind/preset")],
   theme: {
     fontSize: {
@@ -10,7 +14,7 @@ module.exports = {
       lg: ["20px", "120%"],
       xl: ["24px", "120%"],
       "2xl": ["28px", "120%"],
-      "3xl": ["32", "120%"],
+      "3xl": ["32px", "120%"],
       "4xl": ["40px", "120%"],
       "5xl": ["48px", "120%"],
     },
@@ -42,6 +46,7 @@ module.exports = {
           DEFAULT: "#34C759",
         },
         waterspout: { DEFAULT: "#AAF1FF", 100: "#669199" },
+        champagne: "#EFEDCE",
         destructive: "#F21B1B",
         light: {
           primary: "#FFFFFF",

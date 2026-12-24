@@ -1,27 +1,24 @@
 import React, { useState, useEffect } from "react";
-import { usePrivy } from "@privy-io/expo";
 import { Redirect } from "expo-router";
+import { useAuth } from "@/contexts/AuthContext";
 import OnboardingScreen from "@/components/OnboardingScreen";
 import { ErrorScreen } from "@/components/ErrorScreen";
 import { FullScreenLoader } from "@/components/FullScreenLoader";
 
 export default function App() {
-  const { isReady, user } = usePrivy();
+  const { isReady, user } = useAuth();
   const [timeoutReached, setTimeoutReached] = useState(false);
- 
 
-  // Timeout for network anomaly
   useEffect(() => {
     const timer = setTimeout(() => {
       if (!isReady) {
         setTimeoutReached(true);
       }
-    }, 60000); // 60 seconds timeout
+    }, 60000);
 
-    return () => clearTimeout(timer); // Cleanup timer on unmount
+    return () => clearTimeout(timer);
   }, [isReady]);
 
-  // If timeout is reached, show error message
   if (timeoutReached) {
     return (
       <ErrorScreen
@@ -30,7 +27,6 @@ export default function App() {
     );
   }
 
-  // Show loader if Privy is not ready and no timeout
   if (!isReady) {
     return <FullScreenLoader />;
   }

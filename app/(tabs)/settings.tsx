@@ -4,7 +4,6 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  Image,
   Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -13,18 +12,16 @@ import * as LocalAuthentication from "expo-local-authentication";
 import { router } from "expo-router";
 import { WalletAccount } from "@/types/types";
 import { truncateWalletAddress } from "@/utils/utils";
-import { usePrivy } from "@privy-io/expo";
+import { useAuth } from "@/contexts/AuthContext";
 import LogoutModal from "@/modals/LogoutModal";
 import { SettingsRow, ToggleSwitch } from "@/components/SettingsUtils";
 
 const Settings: React.FC = () => {
-  const [pushNotifications, setPushNotifications] = useState<boolean>(true);
-  const [emailNotifications, setEmailNotifications] = useState<boolean>(false);
   const [biometricUnlock, setBiometricUnlock] = useState<boolean>(false);
   const [biometricAvailable, setBiometricAvailable] = useState<boolean>(false);
   const [showLogoutModal, setShowLogoutModal] = useState<boolean>(false);
 
-  const { user, logout } = usePrivy();
+  const { user, logout } = useAuth();
 
   // Google OAuth Account Data
   const googleAccount = user?.linked_accounts.find(
@@ -41,23 +38,24 @@ const Settings: React.FC = () => {
   const shortenAddress = truncateWalletAddress(walletAddress as string);
 
   useEffect(() => {
-    checkBiometricStatus();
+    let cancelled = false;
+    void (async () => {
+      try {
+        const enabled = await SecureStore.getItemAsync("biometricsEnabled");
+        const hasHardware = await LocalAuthentication.hasHardwareAsync();
+        const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+        if (!cancelled) {
+          setBiometricUnlock(enabled === "true");
+          setBiometricAvailable(hasHardware && isEnrolled);
+        }
+      } catch (error) {
+        console.error("Error checking biometric status:", error);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
-
-  const checkBiometricStatus = async (): Promise<void> => {
-    try {
-      // Check if biometrics are enabled in SecureStore
-      const enabled = await SecureStore.getItemAsync("biometricsEnabled");
-      setBiometricUnlock(enabled === "true");
-
-      // Check if device supports biometrics
-      const hasHardware = await LocalAuthentication.hasHardwareAsync();
-      const isEnrolled = await LocalAuthentication.isEnrolledAsync();
-      setBiometricAvailable(hasHardware && isEnrolled);
-    } catch (error) {
-      console.error("Error checking biometric status:", error);
-    }
-  };
 
   const toggleBiometrics = async (value: boolean): Promise<void> => {
     if (value) {
@@ -121,14 +119,10 @@ const Settings: React.FC = () => {
       <ScrollView className="my-6" showsVerticalScrollIndicator={false}>
         {/* Profile Section */}
         <View className="items-center py-8 mb-10">
-          <View className="w-20 h-20 rounded-full overflow-hidden mb-4">
-            <Image
-              source={{
-                uri: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face",
-              }}
-              className="w-full h-full"
-              resizeMode="cover"
-            />
+          <View className="w-20 h-20 rounded-full bg-secondary-200 border-2 border-blue-100 items-center justify-center mb-4">
+            <Text className="text-white text-2xl font-p_semibold_600">
+              {(googleName || googleEmail || "A").slice(0, 1).toUpperCase()}
+            </Text>
           </View>
           <Text className="text-lg font-medium text-white">
             {googleName || googleEmail || "User"}

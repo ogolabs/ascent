@@ -1,7 +1,7 @@
 import { useTheme } from '@/contexts/ThemeContext';
 
 export const useThemeStyles = () => {
-  
+  const { darkMode } = useTheme();
 
   const getBackgroundColor = () => ({
     backgroundColor: darkMode ? '#1F2937' : '#FFFFFF',

@@ -6,7 +6,7 @@ import {
   Share,
   Alert,
 } from "react-native";
-import { Ionicons, SimpleLineIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import AntDesign from "@expo/vector-icons/AntDesign";
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
@@ -33,7 +33,7 @@ const SuccessScreen: React.FC<
   walletAddress,
 }) => {
   // Ref for screenshot capture
-  const screenshotRef = useRef<View>(null);
+  const screenshotRef = useRef<any>(null);
   const [isCapturingScreenshot, setIsCapturingScreenshot] = useState(false);
 
   // State for transaction details
@@ -78,11 +78,10 @@ const SuccessScreen: React.FC<
       try {
         const publicClient = createPublicClientInstance();
 
-        // Get transaction details
-        const [transaction, receipt] = await Promise.all([
-          publicClient.getTransaction({ hash: txHash as `0x${string}` }),
-          publicClient.getTransactionReceipt({ hash: txHash as `0x${string}` }),
-        ]);
+        // Get transaction receipt
+        const receipt = await publicClient.getTransactionReceipt({
+          hash: txHash as `0x${string}`,
+        });
 
         // Get block details for timestamp
         const block = await publicClient.getBlock({
@@ -390,7 +389,7 @@ const SuccessScreen: React.FC<
                 opacity: isCapturingScreenshot ? 0.7 : 1,
               }}
             >
-              <AntDesign name="sharealt" size={20} color="white" />
+              <AntDesign name="share-alt" size={20} color="white" />
               <Text className="text-white text-xs font-b_medium_500 ml-3">
                 {isCapturingScreenshot ? "Sharing..." : "Share"}
               </Text>

@@ -7,7 +7,7 @@ export interface Token {
   balance?: string;
   usdAmount?: number;
   value: string;
-  amount: string; 
+  amount?: string;
 }
 export interface UseTokenBalancesOptions {
   enabled?: boolean;
@@ -27,7 +27,7 @@ export interface TokenBalanceData {
 
 export interface CoinMarketCapResponse {
     data: {
-      [symbol: string]: Array<{
+      [symbol: string]: {
         id: number;
         name: string;
         symbol: string;
@@ -37,7 +37,7 @@ export interface CoinMarketCapResponse {
             // other USD quote fields
           };
         };
-      }>;
+      }[];
     };
     status: {
       timestamp: string;
@@ -73,16 +73,6 @@ export interface SendTokensModalProps {
   onClose: () => void;
   navigation: any;
   initialRecipientAddress?: string;
-}
-export interface Token {
-  symbol: string;
-  name: string;
-  icon: any;
-  address?: `0x${string}` | null;
-  decimals: number;
-  balance?: string;
-  value: string;
-  usdAmount?: number;
 }
 
 export interface WalletAccount {

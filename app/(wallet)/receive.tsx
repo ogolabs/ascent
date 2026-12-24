@@ -2,31 +2,29 @@ import React, { useState, useRef } from "react";
 import {
   View,
   Text,
-  SafeAreaView,
   TouchableOpacity,
   Alert,
   Share,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import SimpleLineIcons from "@expo/vector-icons/SimpleLineIcons";
 import * as Clipboard from "expo-clipboard";
 import * as Sharing from "expo-sharing";
 import { captureRef } from "react-native-view-shot";
 import QRCode from "react-native-qrcode-svg";
-import { usePrivy } from "@privy-io/expo";
+import { router } from "expo-router";
+import { useAuth } from "@/contexts/AuthContext";
 import { WalletAccount } from "@/types/types";
 import GradientButton from "@/components/GradientButton";
 import { LinearGradient } from "expo-linear-gradient";
-import { useNavigation } from "@react-navigation/native";
 
 export default function Receive() {
   const [copied, setCopied] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
-  const navigation = useNavigation();
   const qrCodeRef = useRef(null);
 
-  // Privy hook
-  const { user } = usePrivy();
+  const { user } = useAuth();
 
   // Wallet Account Data
   const walletAccount = user?.linked_accounts.find(
@@ -77,7 +75,7 @@ export default function Receive() {
     }
   };
 
-  const QRCodeComponent = () => (
+  const qrCodeSection = (
     <View
       className="justify-center items-center"
       ref={qrCodeRef}
@@ -97,7 +95,7 @@ export default function Receive() {
       </View>
       <View className="bg-[#EFEDCE1A] rounded-2xl p-1 mb-16 shadow-2xl shadow-grey/50">
         <QRCode
-          value={walletAddress}
+          value={walletAddress || "0x0000000000000000000000000000000000000000"}
           size={200}
           color="#2BA3EC"
           backgroundColor="transparent"
@@ -117,20 +115,21 @@ export default function Receive() {
       <View className="px-4">
         <Text className="text-grey-100 text-xs font-i_regular_400 text-center leading-5">
           <Text className="text-red-600">Important Notice! </Text>This is a wallet address for a user on Ascent app. This address works only with the Electroneum blockchain.
-          Only send supported tokens such as ETN, eUSDT, and eUSDC to this address. 
-          Sending unsupported assets may result in permanent loss.
+          Only send supported assets such as USDC, USDT, and ETN on the
+          Electroneum Smart Chain (52014) to this address. Sending unsupported
+          assets may result in permanent loss.
         </Text>
       </View>
     </View>
   );
 
   return (
-    <SafeAreaView className="flex-1 pt-6 px-4 bg-light-text">
+    <SafeAreaView className="flex-1 pt-6 px-4 bg-primary">
       {/* Header */}
       <View className="pt-2 pb-11">
         <TouchableOpacity
           className="w-10 h-10 justify-center items-center"
-          onPress={() => navigation.goBack()}
+          onPress={() => router.back()}
         >
           <Ionicons name="chevron-back" size={24} color="white" />
         </TouchableOpacity>
@@ -144,7 +143,7 @@ export default function Receive() {
         </Text>
 
         {/* QR Code and wallet info*/}
-        <QRCodeComponent />
+        {qrCodeSection}
 
         {/* Action Buttons */}
         <View className="w-full">

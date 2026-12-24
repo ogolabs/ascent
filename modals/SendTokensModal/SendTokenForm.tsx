@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from 'expo-clipboard';
-import { SendTokenFormProps, Token } from "@/types/interfaces";
+import { SendTokenFormProps } from "@/types/interfaces";
 import GradientButton from "@/components/GradientButton";
 import { formatTokenAmount } from "@/utils/walletUtils";
 import QRCodeScanner from "@/components/QRScanner";
@@ -66,7 +66,7 @@ const SendTokenForm: React.FC<SendTokenFormProps> = ({
           [{ text: 'OK' }]
         );
       }
-    } catch (error) {
+    } catch {
       Alert.alert(
         'Error',
         'Failed to read from clipboard.',
