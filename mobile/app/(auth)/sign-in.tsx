@@ -9,6 +9,7 @@ import {
   Animated,
   TouchableOpacity,
   Platform,
+  ActivityIndicator,
 } from "react-native";
 import { router } from "expo-router";
 import * as SecureStore from "expo-secure-store";
@@ -22,10 +23,36 @@ import GradientButton from "@/components/GradientButton";
 import GradientText from "@/components/GradientText";
 import icons from "@/constants/icons";
 import { FullScreenLoader } from "@/components/FullScreenLoader";
+import { WalletLoginLoader } from "@/components/WalletLoginLoader";
 import { copyToClipboard, truncateWalletAddress } from "@/utils/utils";
 
+function getWalletStatusMessage(status: string): string {
+  switch (status) {
+    case "creating":
+      return "Creating your self-custodial wallet...";
+    case "connecting":
+    case "reconnecting":
+    case "needs-recovery":
+      return "Recovering your wallet automatically...";
+    default:
+      return "Accessing your secure wallet...";
+  }
+}
+
 const SignIn = () => {
-  const { isReady, user } = useAuth();
+  const {
+    isReady,
+    isConfigured,
+    user,
+    isAuthLoading,
+    walletStatus,
+    walletError,
+    signInWithOAuth,
+    ensureWalletReady,
+  } = useAuth();
+  const [activeProvider, setActiveProvider] = useState<
+    "google" | "apple" | null
+  >(null);
   const [showWelcomeModal, setShowWelcomeModal] = useState(false);
   const [showBiometricModal, setShowBiometricModal] = useState(false);
   const [backgroundOpacity] = useState(() => new Animated.Value(0));
@@ -45,32 +72,51 @@ const SignIn = () => {
   }, [backgroundOpacity]);
 
   useEffect(() => {
-    if (isReady && user) {
-      const checkFirstTimeUser = async () => {
-        const hasSeenWelcome = await SecureStore.getItemAsync("hasSeenWelcome");
-        if (!hasSeenWelcome) {
-          setShowWelcomeModal(true);
-          await SecureStore.setItemAsync("hasSeenWelcome", "true");
-        } else {
-          const biometricsEnabled =
-            await SecureStore.getItemAsync("biometricsEnabled");
-          if (!biometricsEnabled) {
-            setShowBiometricModal(true);
-          } else {
-            router.replace("/(tabs)/home");
-          }
-        }
-      };
-
-      checkFirstTimeUser();
+    if (!isReady || !user || !walletAddress) {
+      return;
     }
-  }, [isReady, user]);
 
-  const handleSocialSignIn = (provider: "google" | "apple") => {
-    Alert.alert(
-      "Coming in Phase 1",
-      `${provider === "google" ? "Google" : "Apple"} Sign-In via Openfort Managed Cloud will be connected in the next phase.`
-    );
+    let cancelled = false;
+    const checkFirstTimeUser = async () => {
+      const hasSeenWelcome = await SecureStore.getItemAsync("hasSeenWelcome");
+      if (cancelled) return;
+
+      if (!hasSeenWelcome) {
+        setShowWelcomeModal(true);
+        await SecureStore.setItemAsync("hasSeenWelcome", "true");
+      } else {
+        const biometricsEnabled =
+          await SecureStore.getItemAsync("biometricsEnabled");
+        if (cancelled) return;
+
+        if (!biometricsEnabled) {
+          setShowBiometricModal(true);
+        } else {
+          router.replace("/(tabs)/home");
+        }
+      }
+    };
+
+    void checkFirstTimeUser();
+    return () => {
+      cancelled = true;
+    };
+  }, [isReady, user, walletAddress]);
+
+  const handleSocialSignIn = async (provider: "google" | "apple") => {
+    setActiveProvider(provider);
+    try {
+      await signInWithOAuth(provider);
+    } catch (error) {
+      Alert.alert(
+        "Sign-In Unavailable",
+        error instanceof Error
+          ? error.message
+          : "Unable to complete sign-in. Please try again."
+      );
+    } finally {
+      setActiveProvider(null);
+    }
   };
 
   const handleCopyWalletAddress = async () => {
@@ -122,6 +168,39 @@ const SignIn = () => {
     return <FullScreenLoader />;
   }
 
+  if (user && !walletAddress) {
+    if (walletStatus === "error" || walletError) {
+      return (
+        <View className="flex-1 bg-primary justify-center items-center px-5">
+          <View className="w-full bg-grey/20 rounded-3xl px-5 py-10 border border-white/10">
+            <Text className="text-white text-lg font-p_semibold_600 text-center mb-3">
+              Wallet Setup Interrupted
+            </Text>
+            <Text className="text-grey text-sm font-i_regular_400 text-center mb-8 leading-5">
+              {walletError?.message ||
+                "We couldn't finish preparing your secure wallet. Please try again."}
+            </Text>
+            <GradientButton
+              onPress={() => void ensureWalletReady()}
+              colors={["#EFEDCE", "#5CC6FF"]}
+              style={{ width: "100%" }}
+            >
+              <Text className="text-blue-200 font-b_semibold_600">
+                Retry Wallet Setup
+              </Text>
+            </GradientButton>
+          </View>
+        </View>
+      );
+    }
+
+    return (
+      <WalletLoginLoader statusMessage={getWalletStatusMessage(walletStatus)} />
+    );
+  }
+
+  const isBusy = isAuthLoading || activeProvider !== null;
+
   return (
     <View className="flex-1 bg-primary">
       <Animated.View
@@ -154,11 +233,31 @@ const SignIn = () => {
             </Text>
           </View>
 
+          {!isConfigured && (
+            <View className="bg-[#EFEDCE1A] border border-blue-100/40 rounded-xl p-3 mb-5">
+              <Text className="text-champagne text-xs font-i_regular_400 text-center leading-4">
+                Add Openfort keys in mobile/.env to enable live Google and Apple
+                sign-in.
+              </Text>
+            </View>
+          )}
+
           <Pressable
-            onPress={() => handleSocialSignIn("google")}
-            className="w-full bg-white py-3.5 rounded-xl items-center mb-4 flex-row justify-center"
+            onPress={() => void handleSocialSignIn("google")}
+            disabled={isBusy}
+            className={`w-full bg-white py-3.5 rounded-xl items-center mb-4 flex-row justify-center ${
+              isBusy ? "opacity-70" : ""
+            }`}
           >
-            <Image source={icons.google} className="w-5 h-5" resizeMode="contain" />
+            {activeProvider === "google" ? (
+              <ActivityIndicator size="small" color="#050C1B" />
+            ) : (
+              <Image
+                source={icons.google}
+                className="w-5 h-5"
+                resizeMode="contain"
+              />
+            )}
             <Text className="ml-3 text-blue-200 font-b_semibold_600">
               Continue with Google
             </Text>
@@ -166,10 +265,17 @@ const SignIn = () => {
 
           {Platform.OS === "ios" && (
             <Pressable
-              onPress={() => handleSocialSignIn("apple")}
-              className="w-full bg-white py-3.5 rounded-xl items-center flex-row justify-center"
+              onPress={() => void handleSocialSignIn("apple")}
+              disabled={isBusy}
+              className={`w-full bg-white py-3.5 rounded-xl items-center flex-row justify-center ${
+                isBusy ? "opacity-70" : ""
+              }`}
             >
-              <MaterialIcons name="apple" size={22} color="#050C1B" />
+              {activeProvider === "apple" ? (
+                <ActivityIndicator size="small" color="#050C1B" />
+              ) : (
+                <MaterialIcons name="apple" size={22} color="#050C1B" />
+              )}
               <Text className="ml-2 text-blue-200 font-b_semibold_600">
                 Continue with Apple
               </Text>
@@ -231,7 +337,7 @@ const SignIn = () => {
 
                 <TouchableOpacity
                   className="mt-4 p-2"
-                  onPress={handleCopyWalletAddress}
+                  onPress={() => void handleCopyWalletAddress()}
                   disabled={!walletAddress}
                 >
                   <Ionicons name="copy-outline" size={24} color="white" />
@@ -301,7 +407,7 @@ const SignIn = () => {
               </Text>
               <View>
                 <GradientButton
-                  onPress={handleEnableBiometrics}
+                  onPress={() => void handleEnableBiometrics()}
                   colors={["#EFEDCE", "#5CC6FF"]}
                   style={{ width: "100%" }}
                 >
@@ -313,7 +419,7 @@ const SignIn = () => {
                   You can always set this up later in settings.
                 </Text>
                 <Pressable
-                  onPress={handleSkipBiometrics}
+                  onPress={() => void handleSkipBiometrics()}
                   className="py-3 items-center"
                 >
                   <Text className="text-white text-sm font-b_regular_400 underline">

@@ -1,0 +1,226 @@
+openapi: 3.0.0
+paths:
+  /health:
+    get:
+      operationId: HealthController_check
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponseDto'
+      summary: Service health probe
+      tags:
+        - Health
+  /openfort-shield/encryption-session:
+    post:
+      description: >-
+        Verifies the caller's Openfort IAM Bearer session token and issues a short-lived Shield
+        encryption session for Automatic Recovery. Shield secret keys and encryption shares stay
+        strictly server-side.
+      operationId: OpenfortShieldController_createEncryptionSession
+      parameters: []
+      responses:
+        '200':
+          description: Shield encryption session created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EncryptionSessionResponseDto'
+        '401':
+          description: Missing, invalid, or expired Openfort session token.
+        '500':
+          description: Failed to create Shield encryption session.
+      security:
+        - openfort-bearer: []
+      summary: Create a single-use Shield encryption session
+      tags:
+        - Openfort Shield
+  /auth/sync:
+    post:
+      description: >-
+        Atomically upserts the authenticated Openfort user in MongoDB Atlas (`users` collection with
+        unique indexes on `openfortPlayerId`, `walletAddress`, sparse `handle`, sparse `googleSub`,
+        and sparse `appleSub`).
+      operationId: AuthController_syncUser
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncUserRequestDto'
+      responses:
+        '200':
+          description: User profile synced successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponseDto'
+        '400':
+          description: Invalid wallet address, chainId, or profile fields.
+        '401':
+          description: Missing, invalid, or expired Openfort session token.
+      security:
+        - openfort-bearer: []
+      summary: Sync authenticated Openfort user and embedded EOA wallet
+      tags:
+        - Auth
+  /auth/me:
+    get:
+      operationId: AuthController_getMe
+      parameters: []
+      responses:
+        '200':
+          description: User profile returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponseDto'
+        '401':
+          description: Missing, invalid, or expired Openfort session token.
+        '404':
+          description: User profile has not been synced yet.
+      security:
+        - openfort-bearer: []
+      summary: Get current authenticated user profile
+      tags:
+        - Auth
+info:
+  title: Ascent Wallet API
+  description: >-
+    Ethical, gasless, self-custodial stablecoin super-app backend on Electroneum Smart Chain (52014
+    / 5201420). Powered by NestJS + Fastify + MongoDB Atlas + Openfort Managed Cloud.
+  version: 0.1.0
+  contact: {}
+tags:
+  - name: Health
+    description: Service health and readiness probes
+  - name: Openfort Shield
+    description: Authenticated Shield encryption sessions for Automatic Recovery
+  - name: Auth
+    description: User profile sync and account metadata
+servers: []
+components:
+  securitySchemes:
+    openfort-bearer:
+      scheme: bearer
+      bearerFormat: Openfort Session Token
+      type: http
+      description: Openfort IAM access token returned by useUser().getAccessToken()
+  schemas:
+    HealthResponseDto:
+      type: object
+      properties:
+        status:
+          type: string
+          example: ok
+        service:
+          type: string
+          example: ascent-backend
+      required:
+        - status
+        - service
+    EncryptionSessionResponseDto:
+      type: object
+      properties:
+        session:
+          type: string
+          description: Single-use Openfort Shield encryption session identifier for Automatic Recovery.
+          example: ses_01hxyz1234567890abcdef
+      required:
+        - session
+    SyncUserRequestDto:
+      type: object
+      properties:
+        walletAddress:
+          type: string
+          description: User's Openfort Embedded EOA wallet address (EVM).
+          example: '0x71C7656EC7ab88b098defB751B7401B5f6d8976F'
+          pattern: ^0x[a-fA-F0-9]{40}$
+        chainId:
+          type: number
+          description: Active Electroneum Smart Chain ID (52014 = Mainnet, 5201420 = Testnet).
+          example: 5201420
+          enum:
+            - 52014
+            - 5201420
+        email:
+          type: string
+          description: Verified user email address (if available from OAuth).
+          example: amina@example.com
+        name:
+          type: string
+          description: User display name from OAuth provider.
+          example: Amina Yusuf
+        avatarUrl:
+          type: string
+          description: Profile avatar URL from OAuth provider.
+          example: https://lh3.googleusercontent.com/a/example
+        linkedProviders:
+          type: array
+          description: OAuth providers currently linked to this Openfort user.
+          example:
+            - google
+          items:
+            type: string
+            enum:
+              - google
+              - apple
+      required:
+        - walletAddress
+        - chainId
+    UserProfileDto:
+      type: object
+      properties:
+        openfortPlayerId:
+          type: string
+          example: usr_01hxyz1234567890abcdef
+        walletAddress:
+          type: string
+          example: '0x71c7656ec7ab88b098defb751b7401b5f6d8976f'
+        handle:
+          type: string
+          example: amina
+        email:
+          type: string
+          example: amina@example.com
+        name:
+          type: string
+          example: Amina Yusuf
+        avatarUrl:
+          type: string
+          example: https://lh3.googleusercontent.com/a/example
+        linkedProviders:
+          type: array
+          example:
+            - google
+          items:
+            type: string
+            enum:
+              - google
+              - apple
+        chainId:
+          type: number
+          example: 5201420
+          enum:
+            - 52014
+            - 5201420
+        lastLoginAt:
+          type: string
+          example: '2026-12-24T08:00:00.000Z'
+      required:
+        - openfortPlayerId
+        - walletAddress
+        - linkedProviders
+        - chainId
+        - lastLoginAt
+    UserResponseDto:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/UserProfileDto'
+      required:
+        - user

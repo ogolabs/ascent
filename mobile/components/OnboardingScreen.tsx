@@ -5,6 +5,7 @@ import {
   TouchableOpacity,
   StyleSheet,
   Animated,
+  Platform,
 } from "react-native";
 import React, { useEffect, useRef, useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -31,14 +32,17 @@ const OnboardingScreen = () => {
     {
       id: 1,
       title: "Take Control of Your Assets",
-      description: "Ascent Wallet gives you full control over your crypto - no third parties, just self-custody and security.",
+      description:
+        "Ascent Wallet gives you full control over your digital dollars — no third parties, just self-custody and security.",
       image: require("../assets/images/onboarding-1.gif"),
     },
     {
       id: 2,
       title: "Simple Social Sign-In",
       description:
-        "Sign in with Google. No seed phrase to write down or lose.",
+        Platform.OS === "ios"
+          ? "Sign in with Google or Apple. No seed phrase to write down or lose."
+          : "Sign in with Google. No seed phrase to write down or lose.",
       image: require("../assets/images/onboarding-2.gif"),
     },
     {

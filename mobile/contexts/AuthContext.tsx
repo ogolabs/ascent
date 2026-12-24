@@ -1,21 +1,45 @@
-import React, { createContext, use, useCallback, useMemo, useState } from "react";
+import React, {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import * as Linking from "expo-linking";
+import {
+  AccountTypeEnum,
+  OAuthProvider,
+  useEmbeddedEthereumWallet,
+  useOAuth,
+  useOpenfort,
+  useSignOut,
+  useUser,
+} from "@openfort/react-native";
+import { getActiveChain } from "@/constants/chains";
+import { syncUserWithBackend } from "@/services/authApi";
+import { getOpenfortConfig } from "@/services/openfortConfig";
+import {
+  extractLinkedOAuthProviders,
+  normalizeOpenfortUser,
+  type AuthProviderType,
+  type AuthUser,
+  type LinkedAccount,
+} from "@/utils/authUser";
 
-export type AuthProviderType = "google_oauth" | "apple_oauth" | "wallet";
+export { normalizeOpenfortUser };
+export type { AuthProviderType, AuthUser, LinkedAccount };
 
-export interface LinkedAccount {
-  type: AuthProviderType;
-  email?: string;
-  name?: string;
-  address?: `0x${string}`;
-}
-
-export interface AuthUser {
-  id: string;
-  email?: string;
-  name?: string;
-  avatarUrl?: string;
-  linked_accounts: LinkedAccount[];
-}
+export type WalletLifecycleStatus =
+  | "disconnected"
+  | "fetching-wallets"
+  | "creating"
+  | "connecting"
+  | "reconnecting"
+  | "needs-recovery"
+  | "connected"
+  | "error";
 
 export interface EmbeddedWallet {
   address: `0x${string}`;
@@ -26,45 +50,291 @@ export interface EmbeddedWallet {
 
 export interface AuthContextValue {
   isReady: boolean;
+  isConfigured: boolean;
+  isAuthLoading: boolean;
   user: AuthUser | null;
   error: Error | null;
   wallets: EmbeddedWallet[];
+  walletStatus: WalletLifecycleStatus;
+  isWalletBusy: boolean;
+  walletError: Error | null;
+  signInWithOAuth: (provider: "google" | "apple") => Promise<void>;
+  linkOAuthProvider: (provider: "google" | "apple") => Promise<void>;
+  ensureWalletReady: () => Promise<void>;
+  exportPrivateKey: () => Promise<string>;
   logout: () => Promise<void>;
 }
 
+const MISSING_ENV_MESSAGE =
+  "Openfort is not configured yet. Add EXPO_PUBLIC_OPENFORT_PUBLISHABLE_KEY, EXPO_PUBLIC_OPENFORT_SHIELD_PUBLISHABLE_KEY, and EXPO_PUBLIC_API_URL to mobile/.env.";
+
 const defaultAuthContext: AuthContextValue = {
   isReady: true,
+  isConfigured: false,
+  isAuthLoading: false,
   user: null,
   error: null,
   wallets: [],
+  walletStatus: "disconnected",
+  isWalletBusy: false,
+  walletError: null,
+  signInWithOAuth: async () => {
+    throw new Error(MISSING_ENV_MESSAGE);
+  },
+  linkOAuthProvider: async () => {
+    throw new Error(MISSING_ENV_MESSAGE);
+  },
+  ensureWalletReady: async () => {},
+  exportPrivateKey: async () => {
+    throw new Error(MISSING_ENV_MESSAGE);
+  },
   logout: async () => {},
 };
 
 const AuthContext = createContext<AuthContextValue>(defaultAuthContext);
 
-/**
- * Phase 0 AuthProvider stub.
- * Phase 1 replaces internals with @openfort/react-native + Shield Automatic Recovery.
- */
+function toOpenfortProvider(provider: "google" | "apple"): OAuthProvider {
+  return provider === "apple" ? OAuthProvider.APPLE : OAuthProvider.GOOGLE;
+}
+
+export function UnconfiguredAuthProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return <AuthContext value={defaultAuthContext}>{children}</AuthContext>;
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null);
-  const [wallets, setWallets] = useState<EmbeddedWallet[]>([]);
-  const [error] = useState<Error | null>(null);
+  const activeChain = useMemo(() => getActiveChain(), []);
+  const openfortConfig = useMemo(() => getOpenfortConfig(), []);
+
+  const { isReady, error: openfortError } = useOpenfort();
+  const { user: openfortUser, isAuthenticated, getAccessToken } = useUser();
+  const { initOAuth, linkOauth, isLoading: isOAuthLoading } = useOAuth();
+  const { signOut, isLoading: isSigningOut } = useSignOut();
+  const walletHook = useEmbeddedEthereumWallet({ chainId: activeChain.id });
+
+  const [manualWalletError, setManualWalletError] = useState<Error | null>(null);
+  const provisioningRef = useRef(false);
+  const syncedKeyRef = useRef<string | null>(null);
+
+  const walletStatus: WalletLifecycleStatus = walletHook.status;
+  const isWalletBusy =
+    walletStatus === "fetching-wallets" ||
+    walletStatus === "creating" ||
+    walletStatus === "connecting" ||
+    walletStatus === "reconnecting";
+
+  const activeWalletAddress =
+    walletHook.activeWallet?.address ??
+    walletHook.wallets[0]?.address ??
+    null;
+
+  const user = useMemo(
+    () => normalizeOpenfortUser(openfortUser, activeWalletAddress),
+    [openfortUser, activeWalletAddress]
+  );
+
+  const walletError = useMemo<Error | null>(() => {
+    if (manualWalletError) return manualWalletError;
+    if (walletHook.status === "error" && walletHook.error) {
+      return new Error(walletHook.error);
+    }
+    return null;
+  }, [manualWalletError, walletHook]);
+
+  const embeddedWallets = useMemo<EmbeddedWallet[]>(() => {
+    const targetWallet = walletHook.activeWallet;
+    if (!targetWallet?.address || !targetWallet.address.startsWith("0x")) {
+      return [];
+    }
+
+    return [
+      {
+        address: targetWallet.address as `0x${string}`,
+        getProvider: async () => {
+          const provider = await targetWallet.getProvider();
+          return {
+            request: (args) => provider.request(args),
+          };
+        },
+      },
+    ];
+  }, [walletHook.activeWallet]);
+
+  const ensureWalletReady = useCallback(async () => {
+    if (!isReady || !isAuthenticated || !openfortUser) return;
+    if (provisioningRef.current) return;
+
+    if (
+      walletHook.status === "connected" ||
+      walletHook.status === "fetching-wallets" ||
+      walletHook.status === "creating" ||
+      walletHook.status === "connecting" ||
+      walletHook.status === "reconnecting"
+    ) {
+      return;
+    }
+
+    provisioningRef.current = true;
+    setManualWalletError(null);
+
+    try {
+      if (walletHook.wallets.length === 0) {
+        await walletHook.create({
+          accountType: AccountTypeEnum.EOA,
+          recoveryMethod: "automatic",
+          chainId: activeChain.id,
+        });
+      } else {
+        const existingAddress = walletHook.wallets[0].address;
+        if (!existingAddress.startsWith("0x")) {
+          throw new Error("Existing wallet address is invalid.");
+        }
+        await walletHook.setActive({
+          address: existingAddress as `0x${string}`,
+          chainId: activeChain.id,
+          recoveryMethod: "automatic",
+        });
+      }
+    } catch (err) {
+      setManualWalletError(
+        err instanceof Error
+          ? err
+          : new Error("Failed to set up your wallet. Please try again.")
+      );
+    } finally {
+      provisioningRef.current = false;
+    }
+  }, [activeChain.id, isAuthenticated, isReady, openfortUser, walletHook]);
+
+  useEffect(() => {
+    if (!isReady || !isAuthenticated || !openfortUser) {
+      syncedKeyRef.current = null;
+      return;
+    }
+
+    if (
+      walletHook.status === "disconnected" ||
+      walletHook.status === "needs-recovery"
+    ) {
+      const timer = setTimeout(() => {
+        void ensureWalletReady();
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, [ensureWalletReady, isAuthenticated, isReady, openfortUser, walletHook.status]);
+
+  useEffect(() => {
+    if (
+      walletHook.status !== "connected" ||
+      !openfortUser?.id ||
+      !walletHook.activeWallet?.address
+    ) {
+      return;
+    }
+
+    const syncKey = `${openfortUser.id}:${walletHook.activeWallet.address.toLowerCase()}`;
+    if (syncedKeyRef.current === syncKey) {
+      return;
+    }
+    syncedKeyRef.current = syncKey;
+
+    void (async () => {
+      const accessToken = await getAccessToken();
+      await syncUserWithBackend({
+        apiUrl: openfortConfig.apiUrl,
+        accessToken,
+        walletAddress: walletHook.activeWallet.address,
+        chainId: activeChain.id,
+        email: openfortUser.email,
+        name: openfortUser.name,
+        avatarUrl: openfortUser.image,
+        linkedProviders: extractLinkedOAuthProviders(user),
+      });
+    })();
+  }, [
+    activeChain.id,
+    getAccessToken,
+    openfortConfig.apiUrl,
+    openfortUser,
+    user,
+    walletHook.activeWallet,
+    walletHook.status,
+  ]);
+
+  const signInWithOAuth = useCallback(
+    async (provider: "google" | "apple") => {
+      const redirectTo = Linking.createURL("/");
+      const result = await initOAuth({
+        provider: toOpenfortProvider(provider),
+        redirectTo,
+      });
+      if (result.error) {
+        throw new Error(result.error.message || "Sign-in failed.");
+      }
+    },
+    [initOAuth]
+  );
+
+  const linkOAuthProvider = useCallback(
+    async (provider: "google" | "apple") => {
+      const redirectTo = Linking.createURL("/");
+      const result = await linkOauth({
+        provider: toOpenfortProvider(provider),
+        redirectTo,
+      });
+      if (result.error) {
+        throw new Error(result.error.message || "Account linking failed.");
+      }
+    },
+    [linkOauth]
+  );
+
+  const exportPrivateKey = useCallback(async () => {
+    return walletHook.exportPrivateKey();
+  }, [walletHook]);
 
   const logout = useCallback(async () => {
-    setUser(null);
-    setWallets([]);
-  }, []);
+    syncedKeyRef.current = null;
+    setManualWalletError(null);
+    await signOut();
+  }, [signOut]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
-      isReady: true,
+      isReady,
+      isConfigured: true,
+      isAuthLoading: isOAuthLoading || isSigningOut,
       user,
-      error,
-      wallets,
+      error: openfortError,
+      wallets: embeddedWallets,
+      walletStatus,
+      isWalletBusy,
+      walletError,
+      signInWithOAuth,
+      linkOAuthProvider,
+      ensureWalletReady,
+      exportPrivateKey,
       logout,
     }),
-    [user, error, wallets, logout]
+    [
+      embeddedWallets,
+      ensureWalletReady,
+      exportPrivateKey,
+      isOAuthLoading,
+      isReady,
+      isSigningOut,
+      isWalletBusy,
+      linkOAuthProvider,
+      logout,
+      openfortError,
+      signInWithOAuth,
+      user,
+      walletError,
+      walletStatus,
+    ]
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;

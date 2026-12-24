@@ -1,6 +1,6 @@
 # Ascent — Branding Guide & AI Agent Engineering Constitution
 
-> **Source of Truth**: Grounded in the `staging` branch of `com.devbigeazi.ascent`.
+> **Source of Truth**: Grounded in the `staging` branch of `com.ascentwallet.app`.
 > Every AI coding agent, designer, and engineer contributing to Ascent **must** read and follow this document before generating UI, copy, smart contracts, backend endpoints, or mini-app tooling.
 
 ---
@@ -11,7 +11,7 @@
 | :--- | :--- |
 | **App Name** | Ascent (`Ascent Wallet`) |
 | **Expo Slug / URL Scheme** | `ascent` / `ascent://` |
-| **iOS Bundle ID / Android Package** | `com.devbigeazi.ascent` |
+| **iOS Bundle ID / Android Package** | `com.ascentwallet.app` |
 | **EAS Project ID** | `71e5c686-b861-49a4-8c9e-d1c7a4c096a4` |
 | **Primary Blockchain** | Electroneum Smart Chain (`ETN-SC`, Chain ID `52014`) |
 | **Cross-Chain Interoperability** | Hyperlane Warp Routes (Domain ID `52014`) |

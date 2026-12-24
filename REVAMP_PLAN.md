@@ -1,6 +1,6 @@
 # Ascent Revamp Plan — Architecture, Scaling & Product Roadmap
 
-> **Baseline Audited**: `staging` branch (`com.devbigeazi.ascent`, Expo SDK 53 / React Native 0.79.2).
+> **Baseline Audited**: `staging` branch (`com.ascentwallet.app`, Expo SDK 53 / React Native 0.79.2).
 > **Companion Document**: See [AGENTS.md](./AGENTS.md) for the preserved brand guide, design tokens, universal copy rules, and engineering guardrails.
 > **Target Date Context**: December 2026 (Latest stable Expo SDK on npm `latest`: **SDK 58 `58.1.5`**; SDK 59 `59.0.7` is currently on `next`).
 
