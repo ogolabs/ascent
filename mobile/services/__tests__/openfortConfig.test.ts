@@ -3,6 +3,7 @@ import {
   getEncryptionSessionEndpoint,
   getOpenfortConfig,
   isOpenfortConfigured,
+  resolveDevApiUrl,
 } from "../openfortConfig";
 import {
   extractLinkedOAuthProviders,
@@ -37,6 +38,55 @@ describe("openfortConfig", () => {
     expect(cfg.encryptionSessionEndpoint).toBe(
       "http://localhost:3001/openfort-shield/encryption-session"
     );
+  });
+
+  it("rewrites loopback API URLs to the Metro LAN host in dev mode", () => {
+    expect(
+      resolveDevApiUrl("http://localhost:3001/", {
+        devHost: "172.20.10.3:8081",
+        isDev: true,
+        platformOs: "android",
+        isDevice: true,
+      })
+    ).toBe("http://172.20.10.3:3001");
+  });
+
+  it("rewrites loopback API URLs to 10.0.2.2 on Android emulators only", () => {
+    expect(
+      resolveDevApiUrl("http://localhost:3001", {
+        devHost: "localhost:8081",
+        isDev: true,
+        platformOs: "android",
+        isDevice: false,
+      })
+    ).toBe("http://10.0.2.2:3001");
+    expect(
+      resolveDevApiUrl("http://localhost:3001", {
+        devHost: "localhost:8081",
+        isDev: true,
+        platformOs: "android",
+        isDevice: true,
+      })
+    ).toBe("http://localhost:3001");
+  });
+
+  it("leaves non-loopback and production API URLs untouched", () => {
+    expect(
+      resolveDevApiUrl("https://api.ascentwallet.app/", {
+        devHost: "172.20.10.3:8081",
+        isDev: true,
+        platformOs: "android",
+        isDevice: true,
+      })
+    ).toBe("https://api.ascentwallet.app");
+    expect(
+      resolveDevApiUrl("http://localhost:3001/", {
+        devHost: "172.20.10.3:8081",
+        isDev: false,
+        platformOs: "android",
+        isDevice: false,
+      })
+    ).toBe("http://localhost:3001");
   });
 });
 

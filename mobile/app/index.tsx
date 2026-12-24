@@ -6,7 +6,7 @@ import { ErrorScreen } from "@/components/ErrorScreen";
 import { FullScreenLoader } from "@/components/FullScreenLoader";
 
 export default function App() {
-  const { isReady, user } = useAuth();
+  const { isReady, user, wallets } = useAuth();
   const [timeoutReached, setTimeoutReached] = useState(false);
 
   useEffect(() => {
@@ -32,6 +32,8 @@ export default function App() {
   }
 
   if (!user) return <OnboardingScreen />;
+
+  if (wallets.length === 0) return <Redirect href="/(auth)/sign-in" />;
 
   return <Redirect href="/(tabs)/home" />;
 }

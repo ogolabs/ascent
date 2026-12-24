@@ -244,13 +244,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       walletStatus: walletHook.status,
       chainId: activeChain.id,
       hasActiveWallet: Boolean(walletHook.activeWallet?.address),
+      walletsCount: walletHook.wallets.length,
+      walletError: walletError?.message ?? null,
     });
+    if (walletError) {
+      devError("Auth", "Wallet hook error", {
+        chainId: activeChain.id,
+        walletStatus: walletHook.status,
+        message: walletError.message,
+      });
+    }
   }, [
     activeChain.id,
     isAuthenticated,
     isReady,
+    walletError,
     walletHook.activeWallet?.address,
     walletHook.status,
+    walletHook.wallets.length,
   ]);
 
   useEffect(() => {
