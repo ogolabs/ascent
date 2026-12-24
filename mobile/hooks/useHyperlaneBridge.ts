@@ -95,6 +95,24 @@ export function useHyperlaneBridge() {
         return { success: false, error: msg };
       }
 
+      const recipientAddress = card.recipientAddress?.trim();
+      if (!recipientAddress || !/^0x[a-fA-F0-9]{40}$/.test(recipientAddress)) {
+        const msg =
+          "Please provide an external 0x wallet or exchange address on the destination network.";
+        setError(msg);
+        return { success: false, error: msg };
+      }
+
+      if (
+        wallet.address &&
+        recipientAddress.toLowerCase() === wallet.address.toLowerCase()
+      ) {
+        const msg =
+          "You cannot bridge to your Ascent wallet on another network because Ascent only supports Electroneum.";
+        setError(msg);
+        return { success: false, error: msg };
+      }
+
       const approved = await confirmBridgeBiometrics();
       if (!approved) {
         const msg = "Biometric verification cancelled.";
@@ -119,6 +137,12 @@ export function useHyperlaneBridge() {
         }
 
         const fromAddress = accounts[0] as Address;
+        if (recipientAddress.toLowerCase() === fromAddress.toLowerCase()) {
+          const msg =
+            "You cannot bridge to your Ascent wallet on another network because Ascent only supports Electroneum.";
+          setError(msg);
+          return { success: false, error: msg };
+        }
         const activeChain = getActiveChain();
         const publicClient = createPublicClientInstance();
         const interchainValue = BigInt(bridgeTx.value || "0");

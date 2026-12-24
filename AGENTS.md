@@ -232,7 +232,6 @@ Agents must always target the correct Electroneum Smart Chain network parameters
 ### Stablecoin Asset Policy
 - **Primary Rails**: Official **Hyperlane Warp Route** stablecoins (`USDC`, `USDT`, and future audited fiat/gold-backed stablecoins bridged via Hyperlane ISMs).
 - **Native Token (`ETN`)**: Kept **hidden completely from the user-facing UI** (portfolio, Send picker, Receive screen, Total Wallet Value) so users only see stablecoins and cannot accidentally send out leftover sponsored gas dust. `ETN` is managed strictly under the hood by `AscentGasVault.sol` and `RelayerService`.
-- **Legacy Tokens**: The `staging` addresses `eUSDT` (`0xD70B4b2e14cBA41fE011ea0c7021B6E64d960d87`) and `eUSDC` (`0x74d64C56926E3D758404600B4B6f3954F4216e51`) must be marked **legacy / read-only** (for users migrating existing balances), never as the default send/receive rail.
 - Always fetch token metadata and decimals dynamically or from a verified central registry — **never hardcode 6 vs 18 decimals inside transfer math**.
 
 ---

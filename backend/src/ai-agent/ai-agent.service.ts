@@ -487,7 +487,7 @@ export class AiAgentService {
       .join(" and ");
     return {
       reply: summary
-        ? `Live Hyperlane bridge routes currently support ${summary}. Tell me the amount, token, and destination chain to get a quote (for example: "Bridge 25 USDC to Base").`
+        ? `Live Hyperlane bridge routes currently support ${summary}. Include the external 0x destination address to get a quote (for example: "Bridge 25 USDC to 0x... on Base").`
         : "No Hyperlane bridge routes are available right now.",
     };
   }

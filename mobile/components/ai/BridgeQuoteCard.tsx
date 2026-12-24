@@ -9,6 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useHyperlaneBridge } from "@/hooks/useHyperlaneBridge";
 import type { BridgeQuoteCardData } from "@/services/aiApi";
 import { fetchHyperlaneStatus } from "@/services/hyperlaneApi";
+import { formatAddress } from "@/utils/walletUtils";
 
 function formatInterchainFee(feeWei: string | undefined): string {
   if (!feeWei) return "Unavailable";
@@ -31,8 +32,20 @@ export const BridgeQuoteCard: React.FC<{ data: BridgeQuoteCardData }> = ({
     useHyperlaneBridge();
 
   const isMainnet = getActiveNetwork() === "mainnet";
+  const hasValidRecipient = Boolean(
+    data.recipientAddress && /^0x[a-fA-F0-9]{40}$/.test(data.recipientAddress)
+  );
+  const isSelfBridge = Boolean(
+    data.recipientAddress &&
+      wallets[0]?.address &&
+      data.recipientAddress.toLowerCase() === wallets[0].address.toLowerCase()
+  );
   const canExecute =
-    isMainnet && Boolean(data.transactions?.[0]) && !txHash;
+    isMainnet &&
+    Boolean(data.transactions?.[0]) &&
+    hasValidRecipient &&
+    !isSelfBridge &&
+    !txHash;
   const explorerBaseUrl =
     getActiveChain().blockExplorers?.default?.url ??
     "https://blockexplorer.electroneum.com";
@@ -88,6 +101,16 @@ export const BridgeQuoteCard: React.FC<{ data: BridgeQuoteCardData }> = ({
         </View>
         <View className="flex-row justify-between">
           <Text className="text-grey text-xs font-i_regular_400">
+            Destination
+          </Text>
+          <Text className="text-white text-xs font-p_medium_500">
+            {hasValidRecipient && data.recipientAddress
+              ? formatAddress(data.recipientAddress)
+              : "Missing external address"}
+          </Text>
+        </View>
+        <View className="flex-row justify-between">
+          <Text className="text-grey text-xs font-i_regular_400">
             Cross-Chain Delivery
           </Text>
           <Text className="text-white text-xs font-p_medium_500">
@@ -97,6 +120,16 @@ export const BridgeQuoteCard: React.FC<{ data: BridgeQuoteCardData }> = ({
           </Text>
         </View>
       </View>
+
+      {isSelfBridge ? (
+        <View className="bg-destructive/15 border border-destructive/40 rounded-xl px-3 py-2 mb-3">
+          <Text className="text-destructive text-xs font-i_regular_400">
+            Blocked: you cannot bridge to your Ascent wallet on another network
+            because Ascent only supports Electroneum. Use an external 0x wallet
+            or exchange address.
+          </Text>
+        </View>
+      ) : null}
 
       {error ? (
         <Text className="text-destructive text-xs font-i_regular_400 mb-2">
@@ -163,9 +196,13 @@ export const BridgeQuoteCard: React.FC<{ data: BridgeQuoteCardData }> = ({
       ) : (
         <View className="bg-[#EFEDCE1A] rounded-xl px-3 py-2">
           <Text className="text-grey-100 text-[11px] font-i_regular_400 text-center">
-            {isMainnet
-              ? "Request a fresh quote to execute this bridge."
-              : "Switch to Electroneum Mainnet to execute live cross-chain bridges."}
+            {isSelfBridge
+              ? "Request a new quote with an external 0x destination address."
+              : !hasValidRecipient
+                ? "Provide an external 0x destination address to execute this bridge."
+                : isMainnet
+                  ? "Request a fresh quote to execute this bridge."
+                  : "Switch to Electroneum Mainnet to execute live cross-chain bridges."}
           </Text>
         </View>
       )}

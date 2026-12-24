@@ -116,7 +116,7 @@ Users sending and saving digital dollars globally face four compounding barriers
 ### FR-3 — 5-Pillar Hyperlane Interoperability *(Phase 2 Backend/Registry Implemented · Phases 3–5 UI)*
 Leverages Electroneum's live Hyperlane infrastructure from Day Zero:
 1. **1-Tap Cross-Chain Bridge (In & Out)**: `POST /hyperlane/quote-bridge` quotes on-chain `quoteGasPayment` and builds unsigned `transferRemote` (plus inbound `approve`) calldata for `USDC` (↔ Ethereum, Base, Avalanche) and `USDT` (↔ Ethereum); `GET /hyperlane/status/:messageId` checks Mailbox `delivered(bytes32)` with Hyperlane Explorer links.
-2. **Canonical Unified Stablecoin Rails**: Primary Warp Route `USDC` (`0x3187deAd7A2Bd6770F5Fe81495D1B715926AAe6e`) and `USDT` (`0x48E722f1458b253c2FB0E573F939318D7Dbd54e7`) replace legacy single-bridge `eUSDC`/`eUSDT`.
+2. **Canonical Unified Stablecoin Rails**: Primary Warp Route `USDC` (`0x3187deAd7A2Bd6770F5Fe81495D1B715926AAe6e`) and `USDT` (`0x48E722f1458b253c2FB0E573F939318D7Dbd54e7`).
 3. **Permissionless Ethical Asset Expansion**: MongoDB `warpRoutes` collection dynamically merges new verified gold-backed tokens, regional fiat stablecoins, or extra EVM chains into `GET /hyperlane/routes` with zero app redeploys.
 4. **Shareable Cross-Chain Payment Links**: `POST /hyperlane/payment-intent` and `GET /hyperlane/payment-intent/:intentCode` let external senders on Base/Ethereum/Avalanche pay directly into an Ascent user's Electroneum wallet.
 5. **Cross-Chain Mini-Apps via Interchain Accounts V3**: `GET /hyperlane/ica-address` and `POST /hyperlane/ica-call-preview` resolve deterministic remote ICAs and preview `callRemote` payloads using Electroneum's live `InterchainAccountRouter V3` (`0x031a42ee1eca5Cb3a5E2aB8CF93c1199413F1689`).
@@ -134,7 +134,7 @@ Leverages Electroneum's live Hyperlane infrastructure from Day Zero:
 
 ### FR-5 — Classic Wallet Portfolio Tab *(Phase 3 + Phase 6 Planned)*
 - Hero balance card with `circle-shadow.png` watermark (`#07396A`).
-- Full asset list showing canonical Hyperlane `USDC`, `USDT`, and read-only legacy `eUSDC`/`eUSDT` balances (`ETN` is hidden from the UI).
+- Full asset list showing canonical Hyperlane `USDC` and `USDT` balances (`ETN` is hidden from the UI).
 - Quick actions: Send, Receive, Bridge, Swap (instant spot settlement only).
 - Paginated live transaction history backed by MongoDB `transactions` (`GET /transactions`).
 - **Zero-Interest Savings Goals & Giving** (replaces legacy `Earn`): dedicated self-custodial envelopes for rent/education/emergencies plus an optional annual `2.5%` charitable giving calculator on eligible balances held for a full year.
@@ -196,7 +196,6 @@ ascent/
 | **Interchain Gas Paymaster** | `0x1A41a365A693b6A7aED1a46316097d290f569F22` | Cross-chain gas payments |
 | **Storage Gas Oracle** | `0xcDD89f19b2d00DCB9510BB3fBd5eCeCa761fe5Ab` | Remote gas pricing |
 | **Interchain Account Router V3** | `0x031a42ee1eca5Cb3a5E2aB8CF93c1199413F1689` | Remote execution for cross-chain Mini-Apps |
-| **Legacy `eUSDC` / `eUSDT`** | `0x74d6...6e51` / `0xD70B...0d87` | Marked `isLegacy: true` (read-only migration only) |
 
 ### Backend API Surface (`backend/` — OpenAPI v`0.2.0`)
 - **Health**: `GET /health`

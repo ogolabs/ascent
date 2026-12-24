@@ -3,10 +3,12 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";
 import type { Model } from "mongoose";
 import type { Address, Hex } from "viem";
+import { User, type UserDocument } from "../auth/schemas/user.schema";
 import { ElectroneumService } from "../blockchain/electroneum.service";
 import { CacheService } from "../cache/cache.service";
 import {
@@ -38,7 +40,10 @@ export class HyperlaneService {
     @InjectModel(WarpRoute.name)
     private readonly warpRouteModel: Model<WarpRouteDocument>,
     @InjectModel(CrossChainIntent.name)
-    private readonly intentModel: Model<CrossChainIntentDocument>
+    private readonly intentModel: Model<CrossChainIntentDocument>,
+    @Optional()
+    @InjectModel(User.name)
+    private readonly userModel?: Model<UserDocument>
   ) {}
 
   async getRoutes(): Promise<{
@@ -128,6 +133,19 @@ export class HyperlaneService {
     );
     const amount = BigInt(params.amountBaseUnits);
     const recipient = params.recipientAddress as Address;
+
+    if (params.direction === "outbound" && this.userModel) {
+      const ascentUser = await this.userModel
+        .findOne({ walletAddress: recipient.toLowerCase() })
+        .select("_id")
+        .lean()
+        .exec();
+      if (ascentUser) {
+        throw new BadRequestException(
+          "You cannot bridge to an Ascent wallet on another network because Ascent only supports Electroneum. Please use an external wallet or exchange 0x address."
+        );
+      }
+    }
 
     const sourceChain =
       params.direction === "outbound" ? "electroneum" : connection.chainName;

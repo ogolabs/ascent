@@ -13,11 +13,11 @@ import { devError, devWarn } from "@/utils/devLog";
 const publicClient = createPublicClientInstance();
 
 /**
- * Map wrapped/legacy/testnet token symbols to canonical price oracle symbols.
+ * Map testnet token symbols to canonical price oracle symbols.
  */
 export const getApiSymbol = (symbol: string): string => {
-  if (symbol === "eUSDC" || symbol === "tUSDC") return "USDC";
-  if (symbol === "eUSDT" || symbol === "tUSDT") return "USDT";
+  if (symbol === "tUSDC") return "USDC";
+  if (symbol === "tUSDT") return "USDT";
   return symbol;
 };
 

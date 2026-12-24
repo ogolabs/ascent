@@ -251,17 +251,44 @@ export function matchLocalIntent(message: string): LocalIntentMatch {
     };
   }
 
+  const bridgeToRecipientOnChainMatch = trimmed.match(
+    /bridge\s+\$?(\d+(?:\.\d{1,6})?)\s*([a-zA-Z]{3,6})?\s+to\s+(.+?)\s+on\s+(ethereum|base|avalanche)\b/i
+  );
+  if (bridgeToRecipientOnChainMatch) {
+    const rawToken = bridgeToRecipientOnChainMatch[2]?.toUpperCase();
+    return {
+      kind: "tool",
+      name: "prepareHyperlaneBridge",
+      args: {
+        amount: bridgeToRecipientOnChainMatch[1],
+        tokenSymbol:
+          rawToken && ["USDC", "USDT", "TUSDC", "TUSDT"].includes(rawToken)
+            ? rawToken
+            : "USDC",
+        recipientAddress: bridgeToRecipientOnChainMatch[3]
+          .replace(/[.,!?]+$/, "")
+          .trim(),
+        destinationChain: bridgeToRecipientOnChainMatch[4].toLowerCase(),
+      },
+    };
+  }
+
   const bridgeMatch = trimmed.match(
-    /bridge\s+\$?(\d+(?:\.\d{1,6})?)\s*([a-zA-Z]{3,6})?\s+(?:to\s+)?(ethereum|base|avalanche)/i
+    /bridge\s+\$?(\d+(?:\.\d{1,6})?)\s*([a-zA-Z]{3,6})?\s+(?:to\s+)?(ethereum|base|avalanche)(?:\s+(0x[a-fA-F0-9]{40}|@[a-zA-Z0-9._-]+))?/i
   );
   if (bridgeMatch) {
+    const rawToken = bridgeMatch[2]?.toUpperCase();
     return {
       kind: "tool",
       name: "prepareHyperlaneBridge",
       args: {
         amount: bridgeMatch[1],
-        tokenSymbol: bridgeMatch[2]?.toUpperCase() || "USDC",
+        tokenSymbol:
+          rawToken && ["USDC", "USDT", "TUSDC", "TUSDT"].includes(rawToken)
+            ? rawToken
+            : "USDC",
         destinationChain: bridgeMatch[3].toLowerCase(),
+        ...(bridgeMatch[4] ? { recipientAddress: bridgeMatch[4] } : {}),
       },
     };
   }
