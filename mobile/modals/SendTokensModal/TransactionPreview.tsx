@@ -7,6 +7,7 @@ import {
   Modal,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TransactionPreviewProps } from "@/types/interfaces";
 import { formatAddress } from "@/utils/walletUtils";
 import GradientButton from "@/components/GradientButton";
@@ -26,6 +27,7 @@ const TransactionPreview: React.FC<TransactionPreviewProps> = ({
   isSending,
   error,
 }) => {
+  const insets = useSafeAreaInsets();
   const isStablecoin = selectedToken?.symbol !== "ETN";
   const feePercentLabel = `${feeBreakdown.feeBps / 100}%`;
 
@@ -36,7 +38,13 @@ const TransactionPreview: React.FC<TransactionPreviewProps> = ({
       visible={visible}
       onRequestClose={onBack}
     >
-      <View className="flex-1 px-6 pt-12 bg-primary">
+      <View
+        className="flex-1 px-6 bg-primary"
+        style={{
+          paddingTop: Math.max(insets.top, 24),
+          paddingBottom: Math.max(insets.bottom, 24),
+        }}
+      >
         <Text className="text-white text-lg text-center font-p_semibold_600 mb-8">
           Confirm Transfer
         </Text>

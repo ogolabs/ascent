@@ -31,10 +31,11 @@ export const fetchRawTokenBalances = async (
     throw new Error("No wallet address available");
   }
 
-  // Get ETN balance
-  const etnBalance = await publicClient.getBalance({
-    address: walletAddress,
-  });
+  // Only query native ETN balance if ETN is shown in the token list
+  const hasNativeToken = tokenDetails.some((token) => token.symbol === "ETN");
+  const etnBalance = hasNativeToken
+    ? await publicClient.getBalance({ address: walletAddress })
+    : 0n;
 
   // Get ERC20 token balances
   const erc20Balances = (await Promise.all(

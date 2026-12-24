@@ -49,9 +49,9 @@ export class RelayerController {
   @ApiBearerAuth("openfort-bearer")
   @UseGuards(OpenfortAuthGuard)
   @ApiOperation({
-    summary: "Atomically drip native ETN gas from AscentGasVault for a transfer intent",
+    summary: "Atomically top up missing native ETN gas from AscentGasVault for a transfer intent",
     description:
-      "Verifies Openfort session, rate limits, on-chain stablecoin balance (never checks user ETN balance), enforces unique intentId idempotency in MongoDB, and calls AscentGasVault.sponsorGas.",
+      "Verifies Openfort session, rate limits, on-chain stablecoin balance, and current ETN balance. Drips ONLY the exact deficit (or skips with status='sufficient' and gasDripWei='0' when the wallet already has enough ETN), enforcing unique intentId idempotency in MongoDB.",
   })
   @ApiOkResponse({ description: "Gas sponsorship status and transaction hash." })
   async sponsorGas(

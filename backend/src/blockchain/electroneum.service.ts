@@ -106,6 +106,10 @@ export class ElectroneumService {
     })) as bigint;
   }
 
+  async getNativeBalance(walletAddress: Address): Promise<bigint> {
+    return this.publicClient.getBalance({ address: walletAddress });
+  }
+
   async estimateGasPrice(): Promise<bigint> {
     return this.publicClient.getGasPrice();
   }
@@ -138,7 +142,7 @@ export class ElectroneumService {
 
     const intentHash = keccak256(stringToBytes(params.intentId));
 
-    return walletClient.writeContract({
+    const hash = await walletClient.writeContract({
       address: params.vaultAddress,
       abi: GAS_VAULT_ABI,
       functionName: "sponsorGas",
@@ -146,5 +150,17 @@ export class ElectroneumService {
       account,
       chain: this.chain,
     });
+
+    const receipt = await this.publicClient.waitForTransactionReceipt({
+      hash,
+      timeout: 30_000,
+    });
+    if (receipt.status !== "success") {
+      throw new ServiceUnavailableException(
+        "Gas sponsorship transaction reverted on-chain."
+      );
+    }
+
+    return hash;
   }
 }

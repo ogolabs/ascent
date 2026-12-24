@@ -31,7 +31,7 @@ export const DEFAULT_FEE_CONFIG = {
 };
 
 const TWO_ERC20_TRANSFERS_GAS_LIMIT = 140_000n;
-const GAS_BUFFER_PERCENT = 120n;
+const GAS_BUFFER_PERCENT = 115n;
 const LEASE_MS = 30_000;
 
 @Injectable()
@@ -111,20 +111,29 @@ export class RelayerService {
       feeInclusive: params.feeInclusive,
     });
 
-    // Check on-chain stablecoin balance (never check user's ETN balance)
-    const tokenBalance = await this.electroneumService.getErc20Balance(
-      params.tokenAddress as Address,
-      params.userWallet as Address
-    );
+    // Check on-chain stablecoin balance and current native ETN gas balance in parallel
+    const [tokenBalance, gasPrice, currentEtnBalance] = await Promise.all([
+      this.electroneumService.getErc20Balance(
+        params.tokenAddress as Address,
+        params.userWallet as Address
+      ),
+      this.electroneumService.estimateGasPrice(),
+      this.electroneumService.getNativeBalance(params.userWallet as Address),
+    ]);
     if (tokenBalance < feeMath.totalUserDebit) {
       throw new BadRequestException(
         "Insufficient stablecoin balance to cover transfer and Service Fee."
       );
     }
 
-    const gasPrice = await this.electroneumService.estimateGasPrice();
-    const gasDripWei =
+    const requiredGasWei =
       (TWO_ERC20_TRANSFERS_GAS_LIMIT * gasPrice * GAS_BUFFER_PERCENT) / 100n;
+    const deficitWei =
+      requiredGasWei > currentEtnBalance
+        ? requiredGasWei - currentEtnBalance
+        : 0n;
+    const availableAfterTopUp =
+      currentEtnBalance >= requiredGasWei ? currentEtnBalance : requiredGasWei;
 
     // Atomic idempotency guard: returns existing doc if intentId was already claimed
     let existingRecord: GasSponsorship | null = null;
@@ -141,7 +150,7 @@ export class RelayerService {
               amountBaseUnits: params.amountBaseUnits,
               serviceFeeBaseUnits: feeMath.serviceFee.toString(),
               feeInclusive: params.feeInclusive,
-              gasDripWei: gasDripWei.toString(),
+              gasDripWei: deficitWei.toString(),
               status: "pending",
             },
           },
@@ -161,7 +170,9 @@ export class RelayerService {
           intentId: params.intentId,
           status: dup?.status ?? "pending",
           txHash: dup?.txHash ?? null,
-          gasDripWei: dup?.gasDripWei ?? gasDripWei.toString(),
+          gasDripWei: dup?.gasDripWei ?? deficitWei.toString(),
+          requiredGasWei: requiredGasWei.toString(),
+          availableGasWei: availableAfterTopUp.toString(),
           serviceFeeBaseUnits:
             dup?.serviceFeeBaseUnits ?? feeMath.serviceFee.toString(),
         };
@@ -176,7 +187,32 @@ export class RelayerService {
         status: existingRecord.status,
         txHash: existingRecord.txHash ?? null,
         gasDripWei: existingRecord.gasDripWei,
+        requiredGasWei: requiredGasWei.toString(),
+        availableGasWei: availableAfterTopUp.toString(),
         serviceFeeBaseUnits: existingRecord.serviceFeeBaseUnits,
+      };
+    }
+
+    // Wallet already has enough ETN for both ERC-20 transfers: skip vault drip completely
+    if (deficitWei === 0n) {
+      await this.sponsorshipModel
+        .updateOne(
+          { intentId: params.intentId },
+          { $set: { status: "sufficient", gasDripWei: "0" } }
+        )
+        .exec();
+
+      return {
+        duplicate: false,
+        intentId: params.intentId,
+        status: "sufficient" as const,
+        txHash: null,
+        gasDripWei: "0",
+        requiredGasWei: requiredGasWei.toString(),
+        availableGasWei: currentEtnBalance.toString(),
+        serviceFeeBaseUnits: feeMath.serviceFee.toString(),
+        recipientReceivesBaseUnits: feeMath.recipientReceives.toString(),
+        totalUserDebitBaseUnits: feeMath.totalUserDebit.toString(),
       };
     }
 
@@ -199,7 +235,7 @@ export class RelayerService {
       const txHash = await this.electroneumService.callSponsorGas({
         vaultAddress: vaultAddress as Address,
         recipient: params.userWallet as Address,
-        gasAmountWei: gasDripWei,
+        gasAmountWei: deficitWei,
         intentId: params.intentId,
       });
 
@@ -215,7 +251,9 @@ export class RelayerService {
         intentId: params.intentId,
         status: "dripped" as const,
         txHash,
-        gasDripWei: gasDripWei.toString(),
+        gasDripWei: deficitWei.toString(),
+        requiredGasWei: requiredGasWei.toString(),
+        availableGasWei: (currentEtnBalance + deficitWei).toString(),
         serviceFeeBaseUnits: feeMath.serviceFee.toString(),
         recipientReceivesBaseUnits: feeMath.recipientReceives.toString(),
         totalUserDebitBaseUnits: feeMath.totalUserDebit.toString(),

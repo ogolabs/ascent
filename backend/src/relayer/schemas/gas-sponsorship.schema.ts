@@ -3,7 +3,11 @@ import { HydratedDocument } from "mongoose";
 
 export type GasSponsorshipDocument = HydratedDocument<GasSponsorship>;
 
-export type GasSponsorshipStatus = "pending" | "dripped" | "failed";
+export type GasSponsorshipStatus =
+  | "pending"
+  | "dripped"
+  | "sufficient"
+  | "failed";
 
 @Schema({ collection: "gasSponsorships", timestamps: true })
 export class GasSponsorship {
@@ -33,7 +37,7 @@ export class GasSponsorship {
 
   @Prop({
     type: String,
-    enum: ["pending", "dripped", "failed"],
+    enum: ["pending", "dripped", "sufficient", "failed"],
     default: "pending",
   })
   status: GasSponsorshipStatus;

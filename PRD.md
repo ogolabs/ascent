@@ -16,7 +16,7 @@
 Traditional digital wallets fail everyday users in emerging markets because of seed phrases, volatile gas tokens, complex bridging, and intimidating interfaces. Ascent removes every barrier:
 
 - **Sign in with Google** (plus **Sign in with Apple** on iOS) — zero seed phrases to lose or phish, backed by **Openfort Managed Cloud** with Shield Automatic Recovery.
-- **Zero Gas Friction (`0 ETN` Required)** — Ascent's native-ETN-only `AscentGasVault.sol` automatically drips exact transfer gas right before each stablecoin send, while keeping `ETN` visible in the portfolio.
+- **Zero Gas Friction (`0 ETN` Required)** — Native `ETN` is hidden completely from the user-facing UI so users see a pure digital-dollar wallet and cannot drain sponsored gas dust. Ascent's native-ETN-only `AscentGasVault.sol` checks the wallet's on-chain `ETN` balance and drips **only the deficit** right before a stablecoin send (skipping the drip entirely when already sufficient).
 - **AI-Agent-First Command Center** — A calm voice + text canvas that renders native branded confirmation, receipt, bridge, goal, and mini-app cards inline, always gated by device biometrics.
 - **Canonical Multi-Chain Stablecoins** — Powered by live **Hyperlane Warp Routes** connecting Electroneum `USDC` and `USDT` directly to Ethereum, Base, and Avalanche, plus cross-chain payment links, permissionless asset expansion, and Interchain Accounts V3.
 - **Portable Wallet & Curated Mini-App Ecosystem** — One Ascent identity powers both curated ethical third-party Mini-Apps inside Ascent and external Electroneum web/mobile apps.
@@ -51,7 +51,7 @@ Users sending and saving digital dollars globally face four compounding barriers
    - No custom cryptography or hand-rolled key splitting — exclusively battle-tested **Openfort Managed Cloud** (`AccountTypeEnum.EOA` + Shield Automatic Recovery).
 2. **Zero Gas Friction (`0 ETN` Required)**
    - Users never need to hold or acquire `ETN` to send stablecoins.
-   - `ETN` remains visible in the token list and history for users who want to hold or transact with it.
+   - Native `ETN` is hidden from the user-facing UI so users cannot accidentally send out leftover sponsored gas dust; `RelayerService` checks existing `ETN` and tops up only the exact deficit needed for each transfer.
 3. **Ethical & Interest-Free by Design**
    - Strictly **zero** interest-bearing products, lending, borrowing, margin, leverage, perpetuals, derivatives, options, futures, or gambling/prediction features.
    - Plain, welcoming, universal everyday English throughout UI, docs, and AI prompts — no technical crypto jargon on consumer screens.
@@ -102,7 +102,8 @@ Users sending and saving digital dollars globally face four compounding barriers
 - **Gas Vault (`AscentGasVault.sol`)**: Holds only native `ETN`; supports `sponsorGas` and `sponsorGasBatch`; guarded by `onlyRelayer`, `maxGasPerDrip`, `processedIntents` replay protection, `Pausable`, `ReentrancyGuard`, and `Ownable2Step`.
 - **Atomic Sponsorship (`POST /relayer/sponsor-gas`)**:
   - Verifies Openfort IAM Bearer session + rate limit (20 req/min/user via Upstash Redis).
-  - Validates on-chain stablecoin balance (`balanceOf(userWallet) >= totalUserDebit`). **Never checks user `ETN` balance.**
+  - Validates on-chain stablecoin balance (`balanceOf(userWallet) >= totalUserDebit`).
+  - Checks on-chain `ETN` balance and computes `deficitWei = max(0, requiredGasWei - currentEtnBalance)`. If `deficitWei === 0`, skips the vault call and returns `status: "sufficient"` (`gasDripWei: "0"`); otherwise drips only `deficitWei`.
   - Enforces unique `intentId` idempotency in MongoDB `gasSponsorships` via atomic `findOneAndUpdate` + `$setOnInsert`.
   - Acquires an atomic `relayerWallets` lease before dripping exact estimated max gas (`140,000 * gasPrice * 120%`).
 - **Signed-Pair Broadcast (`POST /relayer/broadcast-pair`)**: User signs direct ERC-20 `transfer()` principal (`nonce N`) and Service Fee (`nonce N+1`) in memory; backend broadcasts back-to-back to prevent split settlement.
@@ -133,7 +134,7 @@ Leverages Electroneum's live Hyperlane infrastructure from Day Zero:
 
 ### FR-5 — Classic Wallet Portfolio Tab *(Phase 3 + Phase 6 Planned)*
 - Hero balance card with `circle-shadow.png` watermark (`#07396A`).
-- Full asset list showing canonical Hyperlane `USDC`, `USDT`, visible native `ETN`, and read-only legacy `eUSDC`/`eUSDT` balances.
+- Full asset list showing canonical Hyperlane `USDC`, `USDT`, and read-only legacy `eUSDC`/`eUSDT` balances (`ETN` is hidden from the UI).
 - Quick actions: Send, Receive, Bridge, Swap (instant spot settlement only).
 - Paginated live transaction history backed by MongoDB `transactions` (`GET /transactions`).
 - **Zero-Interest Savings Goals & Giving** (replaces legacy `Earn`): dedicated self-custodial envelopes for rent/education/emergencies plus an optional annual `2.5%` charitable giving calculator on eligible balances held for a full year.
@@ -213,7 +214,7 @@ All screens strictly follow [AGENTS.md](./AGENTS.md):
 
 - **4-Tab Navigation**:
   1. **AI** — Primary voice + text command center with collapsible Balance Pill and inline generative cards.
-  2. **Wallet** — Classic full portfolio view (`USDC`, `USDT`, `ETN`, legacy balances), Send/Receive/Bridge/Swap, history, zero-interest Goals & Giving.
+  2. **Wallet** — Classic full portfolio view (`USDC`, `USDT`, legacy balances; `ETN` hidden), Send/Receive/Bridge/Swap, history, zero-interest Goals & Giving.
   3. **Mini-Apps** — Curated ethical Electroneum Super-App Store & active sessions.
   4. **Settings** — Profile, Linked Accounts (Google ↔ Apple), Biometric Unlock, Export Private Key, Connected Cross-Apps (1-tap revoke), Spending Limits, Voice & Language.
 - **Visual Tokens**: Dark Navy `#0F214D` canvas, `#07396A` hero/token cards, `#1E2A4A` modal sheets, Champagne `#EFEDCE` & Electric Sky `#5CC6FF` signature horizontal gradient CTAs, `#F21B1B` destructive actions.

@@ -47,7 +47,7 @@ describe("calculateServiceFee", () => {
 });
 
 describe("RelayerService atomic idempotency", () => {
-  function buildService(erc20Balance: bigint) {
+  function buildService(erc20Balance: bigint, nativeBalance = 0n) {
     const records = new Map<string, Record<string, unknown>>();
     const callSponsorGas = jest.fn().mockResolvedValue("0xdrip123");
 
@@ -98,6 +98,7 @@ describe("RelayerService atomic idempotency", () => {
 
     const electroneumService = {
       getErc20Balance: jest.fn().mockResolvedValue(erc20Balance),
+      getNativeBalance: jest.fn().mockResolvedValue(nativeBalance),
       estimateGasPrice: jest.fn().mockResolvedValue(1_000_000_000n),
       callSponsorGas,
       sendRawTransaction: jest.fn(),
@@ -156,5 +157,49 @@ describe("RelayerService atomic idempotency", () => {
       })
     ).rejects.toThrow(BadRequestException);
     expect(callSponsorGas).not.toHaveBeenCalled();
+  });
+
+  it("skips gas drip when wallet already holds enough ETN", async () => {
+    const requiredGas = (140_000n * 1_000_000_000n * 115n) / 100n;
+    const { service, callSponsorGas } = buildService(50_000_000n, requiredGas);
+
+    const res = await service.sponsorGas({
+      playerId: "usr_1",
+      intentId: "sufficient-gas-001",
+      userWallet: "0x71C7656EC7ab88b098defB751B7401B5f6d8976F",
+      tokenAddress: "0x3187deAd7A2Bd6770F5Fe81495D1B715926AAe6e",
+      amountBaseUnits: "10000000",
+      feeInclusive: false,
+    });
+
+    expect(callSponsorGas).not.toHaveBeenCalled();
+    expect(res.status).toBe("sufficient");
+    expect(res.gasDripWei).toBe("0");
+    expect(res.txHash).toBeNull();
+  });
+
+  it("drips only the missing ETN deficit when wallet has partial gas", async () => {
+    const partialBalance = 50_000_000_000_000n;
+    const requiredGas = (140_000n * 1_000_000_000n * 115n) / 100n;
+    const expectedDeficit = requiredGas - partialBalance;
+    const { service, callSponsorGas } = buildService(
+      50_000_000n,
+      partialBalance
+    );
+
+    const res = await service.sponsorGas({
+      playerId: "usr_1",
+      intentId: "partial-gas-001",
+      userWallet: "0x71C7656EC7ab88b098defB751B7401B5f6d8976F",
+      tokenAddress: "0x3187deAd7A2Bd6770F5Fe81495D1B715926AAe6e",
+      amountBaseUnits: "10000000",
+      feeInclusive: false,
+    });
+
+    expect(callSponsorGas).toHaveBeenCalledWith(
+      expect.objectContaining({ gasAmountWei: expectedDeficit })
+    );
+    expect(res.status).toBe("dripped");
+    expect(res.gasDripWei).toBe(expectedDeficit.toString());
   });
 });

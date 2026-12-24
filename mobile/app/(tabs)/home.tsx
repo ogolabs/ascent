@@ -426,6 +426,7 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView
+      edges={["top", "left", "right"]}
       className="flex-1 bg-primary"
     >
       <View className="flex-1">

@@ -8,6 +8,7 @@ import {
   useOpenfortClient,
 } from "@openfort/react-native";
 import { StatusBar } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import "react-native-reanimated";
 import "../global.css";
 import AnimatedSplash from "@/components/AnimatedSplash";
@@ -80,35 +81,37 @@ export default function RootLayout() {
   );
 
   return (
-    <ThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        {openfortConfig.isConfigured ? (
-          <OpenfortProvider
-            publishableKey={openfortConfig.publishableKey}
-            supportedChains={supportedChains}
-            verbose={__DEV__}
-            walletConfig={{
-              shieldPublishableKey: openfortConfig.shieldPublishableKey,
-              accountType: AccountTypeEnum.EOA,
-              recoveryMethod: "automatic",
-              getEncryptionSession: async (params) => {
-                const accessToken = await tokenGetterRef.current();
-                return fetchShieldEncryptionSession({
-                  endpoint: openfortConfig.encryptionSessionEndpoint,
-                  accessToken,
-                  otpCode: params?.otpCode,
-                  userId: params?.userId,
-                });
-              },
-            }}
-          >
-            <OpenfortTokenBridge tokenGetterRef={tokenGetterRef} />
-            <AuthProvider>{content}</AuthProvider>
-          </OpenfortProvider>
-        ) : (
-          <UnconfiguredAuthProvider>{content}</UnconfiguredAuthProvider>
-        )}
-      </QueryClientProvider>
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          {openfortConfig.isConfigured ? (
+            <OpenfortProvider
+              publishableKey={openfortConfig.publishableKey}
+              supportedChains={supportedChains}
+              verbose={__DEV__}
+              walletConfig={{
+                shieldPublishableKey: openfortConfig.shieldPublishableKey,
+                accountType: AccountTypeEnum.EOA,
+                recoveryMethod: "automatic",
+                getEncryptionSession: async (params) => {
+                  const accessToken = await tokenGetterRef.current();
+                  return fetchShieldEncryptionSession({
+                    endpoint: openfortConfig.encryptionSessionEndpoint,
+                    accessToken,
+                    otpCode: params?.otpCode,
+                    userId: params?.userId,
+                  });
+                },
+              }}
+            >
+              <OpenfortTokenBridge tokenGetterRef={tokenGetterRef} />
+              <AuthProvider>{content}</AuthProvider>
+            </OpenfortProvider>
+          ) : (
+            <UnconfiguredAuthProvider>{content}</UnconfiguredAuthProvider>
+          )}
+        </QueryClientProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
   );
 }

@@ -12,6 +12,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as SecureStore from "expo-secure-store";
 import * as LocalAuthentication from "expo-local-authentication";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
@@ -40,6 +41,7 @@ function getWalletStatusMessage(status: string): string {
 }
 
 const SignIn = () => {
+  const insets = useSafeAreaInsets();
   const {
     isReady,
     isConfigured,
@@ -216,7 +218,13 @@ const SignIn = () => {
 
       <View className="absolute inset-0 bg-black/30" />
 
-      <View className="flex-1 justify-center items-center mx-4">
+      <View
+        className="flex-1 justify-center items-center mx-4"
+        style={{
+          paddingTop: Math.max(insets.top, 16),
+          paddingBottom: Math.max(insets.bottom, 16),
+        }}
+      >
         <View className="w-full bg-grey/20 rounded-3xl px-5 py-12 border border-white/10">
           <View className="items-center mb-10">
             <Image
@@ -307,7 +315,13 @@ const SignIn = () => {
           </Animated.View>
 
           <View className="absolute inset-0 bg-black/30" />
-          <View className="flex-1 justify-center items-center">
+          <View
+            className="flex-1 justify-center items-center"
+            style={{
+              paddingTop: Math.max(insets.top, 16),
+              paddingBottom: Math.max(insets.bottom, 16),
+            }}
+          >
             <View className="w-5/6 bg-grey/20 rounded-3xl px-5 py-12 border border-white/10">
               <View className="items-center mb-8">
                 <AntDesign name="check-circle" size={64} color="white" />
@@ -377,7 +391,13 @@ const SignIn = () => {
           </Animated.View>
 
           <View className="absolute inset-0 bg-black/30" />
-          <View className="flex-1 justify-center items-center">
+          <View
+            className="flex-1 justify-center items-center"
+            style={{
+              paddingTop: Math.max(insets.top, 16),
+              paddingBottom: Math.max(insets.bottom, 16),
+            }}
+          >
             <View className="w-5/6 bg-grey/20 rounded-3xl px-5 py-12 border border-white/10">
               <GradientText
                 colors={["#5CC6FF", "#EFEDCE"]}
