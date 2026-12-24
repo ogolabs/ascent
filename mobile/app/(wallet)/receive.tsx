@@ -5,6 +5,10 @@ import {
   TouchableOpacity,
   Alert,
   Share,
+  Image,
+  Modal,
+  TextInput,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -14,176 +18,252 @@ import * as Sharing from "expo-sharing";
 import { captureRef } from "react-native-view-shot";
 import QRCode from "react-native-qrcode-svg";
 import { router } from "expo-router";
-import { useAuth } from "@/contexts/AuthContext";
-import { WalletAccount } from "@/types/types";
-import GradientButton from "@/components/GradientButton";
 import { LinearGradient } from "expo-linear-gradient";
+import { useAuth } from "@/contexts/AuthContext";
+import { getActiveChain } from "@/constants/chains";
+import { reserveUserHandle } from "@/services/walletApi";
+import GradientButton from "@/components/GradientButton";
 
 export default function Receive() {
   const [copied, setCopied] = useState(false);
   const [isCapturing, setIsCapturing] = useState(false);
-  const qrCodeRef = useRef(null);
+  const [showHandleModal, setShowHandleModal] = useState(false);
+  const [handleInput, setHandleInput] = useState("");
+  const [claimedHandle, setClaimedHandle] = useState<string | null>(null);
+  const [isSavingHandle, setIsSavingHandle] = useState(false);
+  const qrCodeRef = useRef<any>(null);
 
-  const { user } = useAuth();
+  const { user, getAccessToken } = useAuth();
+  const activeChain = getActiveChain();
 
-  // Wallet Account Data
   const walletAccount = user?.linked_accounts.find(
     (account) => account.type === "wallet"
-  ) as WalletAccount | undefined;
-  const walletAddress = walletAccount?.address as string;
+  );
+  const walletAddress = walletAccount?.address ?? "";
 
   const handleCopyAddress = async () => {
+    if (!walletAddress) return;
     await Clipboard.setStringAsync(walletAddress);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleClaimHandle = async () => {
+    setIsSavingHandle(true);
+    try {
+      const token = await getAccessToken();
+      const result = await reserveUserHandle(token, handleInput);
+      setClaimedHandle(result.handle);
+      setShowHandleModal(false);
+      Alert.alert(
+        "Handle Saved",
+        `People can now send to you using @${result.handle}.`
+      );
+    } catch (error) {
+      Alert.alert(
+        "Could Not Save Handle",
+        error instanceof Error ? error.message : "Please try another handle."
+      );
+    } finally {
+      setIsSavingHandle(false);
+    }
+  };
+
   const handleShareQR = async () => {
     if (isCapturing) return;
-    
     setIsCapturing(true);
-    
+
     try {
-      // Add a small delay to ensure content is fully rendered
-      await new Promise(resolve => setTimeout(resolve, 300));
-      
-      // Capture screenshot
+      await new Promise((resolve) => setTimeout(resolve, 250));
       const uri = await captureRef(qrCodeRef, {
-        format: 'png',
+        format: "png",
         quality: 1.0,
-        result: 'tmpfile',
+        result: "tmpfile",
       });
 
-      // Check if sharing is available
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, {
-          mimeType: 'image/png',
-          dialogTitle: 'ETN Wallet Address QR Code',
+          mimeType: "image/png",
+          dialogTitle: "Ascent Wallet QR Code",
         });
       } else {
-        // Fallback to native share if expo-sharing is not available
         await Share.share({
           url: uri,
-          title: 'ETN Wallet Address QR Code',
+          title: "Ascent Wallet QR Code",
         });
       }
-    } catch (error) {
-      console.error('QR code share failed:', error);
-      Alert.alert('Error', 'Failed to share QR code. Please try again.');
+    } catch {
+      Alert.alert("Error", "Failed to share QR code. Please try again.");
     } finally {
       setIsCapturing(false);
     }
   };
 
-  const qrCodeSection = (
-    <View
-      className="justify-center items-center"
-      ref={qrCodeRef}
-      style={{
-        backgroundColor: "#0F214D",
-        paddingHorizontal: 16,
-        paddingVertical: 20,
-        minHeight: 500,
-      }}
-      collapsable={false}
-    >
-      {/* Wallet Info */}
-      <View className="items-center mb-7">
-        <Text className="text-sm text-grey-100">
-          Network: ETN-SC (ETNevm)
-        </Text>
-      </View>
-      <View className="bg-[#EFEDCE1A] rounded-2xl p-1 mb-16 shadow-2xl shadow-grey/50">
-        <QRCode
-          value={walletAddress || "0x0000000000000000000000000000000000000000"}
-          size={200}
-          color="#2BA3EC"
-          backgroundColor="transparent"
-          quietZone={10}
-          ecl="M"
-        />
-      </View>
-
-      {/* Wallet Address */}
-      <View className="w-full bg-[#EFEDCE1A] rounded-xl px-12 py-3 mb-6 shadow-2xl shadow-grey/30">
-        <Text className="text-grey-100 text-xs text-center font-i_light_300">
-          {walletAddress}
-        </Text>
-      </View>
-
-      {/* Warning Text */}
-      <View className="px-4">
-        <Text className="text-grey-100 text-xs font-i_regular_400 text-center leading-5">
-          <Text className="text-red-600">Important Notice! </Text>This is a wallet address for a user on Ascent app. This address works only with the Electroneum blockchain.
-          Only send supported assets such as USDC, USDT, and ETN on the
-          Electroneum Smart Chain (52014) to this address. Sending unsupported
-          assets may result in permanent loss.
-        </Text>
-      </View>
-    </View>
-  );
-
   return (
-    <SafeAreaView className="flex-1 pt-6 px-4 bg-primary">
+    <SafeAreaView className="flex-1 pt-4 px-4 bg-primary">
       {/* Header */}
-      <View className="pt-2 pb-11">
+      <View className="flex-row items-center justify-between pt-2 pb-4">
         <TouchableOpacity
           className="w-10 h-10 justify-center items-center"
           onPress={() => router.back()}
         >
           <Ionicons name="chevron-back" size={24} color="white" />
         </TouchableOpacity>
+        <Text className="text-lg font-p_semibold_600 text-white">
+          Receive Tokens
+        </Text>
+        <View className="w-10" />
       </View>
 
       {/* Main Content */}
-      <View className="flex-1 items-center">
-        {/* Title */}
-        <Text className="text-lg font-p_semibold_600 text-white">
-          Receive Token
-        </Text>
+      <View className="flex-1 items-center justify-between pb-6">
+        {/* Capturable QR Card */}
+        <View
+          ref={qrCodeRef}
+          collapsable={false}
+          className="w-full items-center rounded-3xl px-5 py-6 bg-primary"
+        >
+          <Image
+            source={require("../../assets/images/full-logo-white.png")}
+            className="w-36 h-10 mb-3"
+            resizeMode="contain"
+          />
 
-        {/* QR Code and wallet info*/}
-        {qrCodeSection}
+          <Text className="text-xs text-grey-100 font-i_regular_400 mb-4">
+            {activeChain.name} ({activeChain.id})
+          </Text>
 
-        {/* Action Buttons */}
+          <View className="bg-[#EFEDCE1A] rounded-2xl p-3 mb-5 border border-white/10">
+            <QRCode
+              value={
+                walletAddress || "0x0000000000000000000000000000000000000000"
+              }
+              size={196}
+              color="#2BA3EC"
+              backgroundColor="transparent"
+              quietZone={10}
+              ecl="M"
+            />
+          </View>
+
+          {claimedHandle ? (
+            <View className="bg-secondary-200 border border-blue-100/40 rounded-full px-4 py-1.5 mb-3">
+              <Text className="text-blue-100 text-sm font-b_semibold_600">
+                @{claimedHandle}
+              </Text>
+            </View>
+          ) : (
+            <TouchableOpacity
+              onPress={() => setShowHandleModal(true)}
+              className="mb-3"
+            >
+              <Text className="text-waterspout text-xs font-b_medium_500 underline">
+                Claim your @handle
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          <View className="w-full bg-[#EFEDCE1A] rounded-xl px-4 py-3 mb-4">
+            <Text
+              selectable
+              className="text-grey text-xs text-center font-i_light_300"
+            >
+              {walletAddress || "Setting up wallet..."}
+            </Text>
+          </View>
+
+          <Text className="text-grey-100 text-xs font-i_regular_400 text-center leading-5 px-2">
+            Only send Hyperlane <Text className="text-white">USDC</Text>,{" "}
+            <Text className="text-white">USDT</Text>, or native{" "}
+            <Text className="text-white">ETN</Text> on {activeChain.name} (
+            {activeChain.id}). Sending unsupported assets may cause permanent
+            loss.
+          </Text>
+        </View>
+
+        {/* Actions */}
         <View className="w-full">
-          {/* Copy Address Button */}
           <GradientButton
-            onPress={handleCopyAddress}
+            onPress={() => void handleCopyAddress()}
             colors={["#EFEDCE", "#5CC6FF"]}
-            style={{ width: "100%", marginBottom: 16 }}
+            style={{ width: "100%", marginBottom: 12 }}
           >
             <Text className="text-blue-200 font-b_semibold_600">
               {copied ? "Copied!" : "Copy Address"}
             </Text>
           </GradientButton>
 
-          {/* Share QR Button */}
-          <View className="w-full mt-2">
-            <LinearGradient
-              colors={["#5CC6FF", "#EFEDCE"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={{ borderRadius: 10, padding: 0.5 }}
+          <LinearGradient
+            colors={["#5CC6FF", "#EFEDCE"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={{ borderRadius: 12, padding: 1 }}
+          >
+            <TouchableOpacity
+              onPress={() => void handleShareQR()}
+              disabled={isCapturing}
+              className="w-full bg-primary flex-row items-center justify-center py-3 px-6 rounded-xl"
+              style={{ opacity: isCapturing ? 0.7 : 1 }}
             >
-              <TouchableOpacity
-                onPress={handleShareQR}
-                disabled={isCapturing}
-                className="w-full bg-transparent flex-row items-center justify-center py-3 px-6 rounded-xl"
-                style={{
-                  backgroundColor: "#0F214D",
-                  opacity: isCapturing ? 0.7 : 1,
-                }}
-              >
-                <SimpleLineIcons name="share-alt" size={24} color="white" />
-                <Text className="text-white text-base font-b_medium_500 ml-3">
-                  {isCapturing ? "Sharing..." : "Share QR"}
-                </Text>
-              </TouchableOpacity>
-            </LinearGradient>
-          </View>
+              <SimpleLineIcons name="share-alt" size={20} color="white" />
+              <Text className="text-white text-base font-b_medium_500 ml-3">
+                {isCapturing ? "Sharing..." : "Share QR"}
+              </Text>
+            </TouchableOpacity>
+          </LinearGradient>
         </View>
       </View>
+
+      {/* Claim @handle Modal */}
+      <Modal
+        visible={showHandleModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowHandleModal(false)}
+      >
+        <View className="flex-1 bg-black/70 justify-center items-center px-5">
+          <View className="w-full bg-[#1E2A4A] rounded-3xl p-6 border border-white/10">
+            <Text className="text-white text-lg font-p_semibold_600 text-center mb-2">
+              Claim Your @handle
+            </Text>
+            <Text className="text-grey text-xs font-i_regular_400 text-center mb-5">
+              Choose 3–24 lowercase letters, numbers, or underscores so friends
+              can pay you easily.
+            </Text>
+
+            <TextInput
+              value={handleInput}
+              onChangeText={setHandleInput}
+              placeholder="e.g. amina_yusuf"
+              placeholderTextColor="#A5A5A5"
+              autoCapitalize="none"
+              autoCorrect={false}
+              className="rounded-xl p-4 text-sm font-i_regular_400 bg-[#EFEDCE1F] border border-blue-100 text-white mb-5"
+            />
+
+            <GradientButton
+              onPress={() => void handleClaimHandle()}
+              disabled={isSavingHandle || handleInput.trim().length < 3}
+              colors={["#EFEDCE", "#5CC6FF"]}
+              style={{ width: "100%", marginBottom: 12 }}
+            >
+              {isSavingHandle ? (
+                <ActivityIndicator color="#050C1B" />
+              ) : (
+                <Text className="text-blue-200 font-b_semibold_600">
+                  Save @handle
+                </Text>
+              )}
+            </GradientButton>
+
+            <TouchableOpacity onPress={() => setShowHandleModal(false)}>
+              <Text className="text-grey text-center text-sm underline">
+                Cancel
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }

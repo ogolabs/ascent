@@ -88,6 +88,69 @@ paths:
       summary: Get current authenticated user profile
       tags:
         - Auth
+  /users/handle:
+    post:
+      operationId: ContactsController_reserveHandle
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReserveHandleRequestDto'
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReserveHandleResponseDto'
+        '400':
+          description: Invalid or reserved @handle.
+        '409':
+          description: Handle is already claimed.
+      security:
+        - openfort-bearer: []
+      summary: Reserve or update the authenticated user's unique @handle
+      tags:
+        - Contacts
+  /contacts/resolve:
+    get:
+      operationId: ContactsController_resolveContact
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResolveContactResponseDto'
+      security:
+        - openfort-bearer: []
+      summary: Resolve an @handle, exact email, or EVM address to a recipient wallet
+      tags:
+        - Contacts
+  /contacts/recent:
+    get:
+      operationId: ContactsController_getRecentContacts
+      parameters:
+        - name: limit
+          required: true
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecentContactsResponseDto'
+      security:
+        - openfort-bearer: []
+      summary: Get deduplicated recent outbound stablecoin recipients
+      tags:
+        - Contacts
   /prices:
     get:
       description: >-
@@ -327,7 +390,7 @@ info:
   description: >-
     Ethical, gasless, self-custodial stablecoin super-app backend on Electroneum Smart Chain (52014
     / 5201420). Powered by NestJS + Fastify + MongoDB Atlas + Openfort Managed Cloud + Hyperlane.
-  version: 0.2.0
+  version: 0.3.0
   contact: {}
 tags:
   - name: Health
@@ -336,6 +399,8 @@ tags:
     description: Authenticated Shield encryption sessions for Automatic Recovery
   - name: Auth
     description: User profile sync and account metadata
+  - name: Contacts
+    description: Unique @handles, recipient resolution, and recent sends
   - name: Price Oracle
     description: Cached USD token prices (Upstash Redis / fallback)
   - name: Relayer
@@ -471,6 +536,80 @@ components:
           $ref: '#/components/schemas/UserProfileDto'
       required:
         - user
+    ReserveHandleRequestDto:
+      type: object
+      properties:
+        handle:
+          type: string
+          description: Desired unique Ascent @handle (3-24 chars, a-z, 0-9, _)
+          example: amina_yusuf
+      required:
+        - handle
+    ReserveHandleResponseDto:
+      type: object
+      properties:
+        handle:
+          type: string
+          example: amina_yusuf
+        walletAddress:
+          type: string
+          example: '0x71c7656ec7ab88b098defb751b7401b5f6d8976f'
+      required:
+        - handle
+        - walletAddress
+    ResolveContactResponseDto:
+      type: object
+      properties:
+        found:
+          type: boolean
+          example: true
+        walletAddress:
+          type: string
+          example: '0x71c7656ec7ab88b098defb751b7401b5f6d8976f'
+        handle:
+          type: string
+          example: amina
+        name:
+          type: string
+          example: Amina Yusuf
+        avatarUrl:
+          type: string
+          example: https://lh3.googleusercontent.com/a/example
+        isExternal:
+          type: boolean
+          example: false
+      required:
+        - found
+    RecentRecipientDto:
+      type: object
+      properties:
+        walletAddress:
+          type: string
+          example: '0x71c7656ec7ab88b098defb751b7401b5f6d8976f'
+        handle:
+          type: string
+          example: amina
+        name:
+          type: string
+          example: Amina Yusuf
+        avatarUrl:
+          type: string
+          example: https://lh3.googleusercontent.com/a/example
+        lastSentAt:
+          type: string
+          example: '2026-12-24T09:00:00.000Z'
+      required:
+        - walletAddress
+        - lastSentAt
+    RecentContactsResponseDto:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecentRecipientDto'
+      required:
+        - items
     PriceOracleResponseDto:
       type: object
       properties:

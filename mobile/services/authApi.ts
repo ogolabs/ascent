@@ -1,3 +1,5 @@
+import { devError, devLog, devWarn } from "@/utils/devLog";
+
 export interface SyncUserPayload {
   apiUrl: string;
   accessToken: string | null;
@@ -43,17 +45,30 @@ export async function syncUserWithBackend(
     });
 
     if (!response.ok) {
+      devWarn("AuthAPI", "POST /auth/sync returned non-OK status", {
+        status: response.status,
+        chainId: payload.chainId,
+      });
       return {
         synced: false,
         error: `Backend sync failed (${response.status})`,
       };
     }
 
+    devLog("AuthAPI", "POST /auth/sync succeeded", {
+      status: response.status,
+      chainId: payload.chainId,
+    });
     return { synced: true };
   } catch (error) {
+    const message = error instanceof Error ? error.message : "Network error";
+    devError("AuthAPI", "POST /auth/sync network error", {
+      chainId: payload.chainId,
+      message,
+    });
     return {
       synced: false,
-      error: error instanceof Error ? error.message : "Network error",
+      error: message,
     };
   }
 }
@@ -86,6 +101,9 @@ export async function fetchShieldEncryptionSession(params: {
   });
 
   if (!response.ok) {
+    devWarn("AuthAPI", "Shield encryption session request failed", {
+      status: response.status,
+    });
     throw new Error(
       `Failed to create wallet recovery session (${response.status})`
     );
@@ -93,8 +111,12 @@ export async function fetchShieldEncryptionSession(params: {
 
   const body = (await response.json()) as { session?: unknown };
   if (typeof body?.session !== "string" || !body.session) {
+    devError("AuthAPI", "Shield recovery session response missing token");
     throw new Error("Recovery session response is missing session token.");
   }
 
+  devLog("AuthAPI", "Shield encryption session created", {
+    status: response.status,
+  });
   return body.session;
 }

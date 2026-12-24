@@ -13,6 +13,8 @@ import yaml from "js-yaml";
 import { AuthController } from "../auth/auth.controller";
 import { AuthService } from "../auth/auth.service";
 import { OpenfortAuthGuard } from "../auth/guards/openfort-auth.guard";
+import { ContactsController } from "../contacts/contacts.controller";
+import { ContactsService } from "../contacts/contacts.service";
 import { HealthController } from "../health/health.controller";
 import { HyperlaneController } from "../hyperlane/hyperlane.controller";
 import { HyperlaneService } from "../hyperlane/hyperlane.service";
@@ -31,6 +33,7 @@ import { buildSwaggerConfig } from "../swagger";
     HealthController,
     OpenfortShieldController,
     AuthController,
+    ContactsController,
     PriceOracleController,
     HyperlaneController,
     RelayerController,
@@ -41,6 +44,7 @@ import { buildSwaggerConfig } from "../swagger";
     { provide: ConfigService, useValue: { get: () => undefined } },
     { provide: OpenfortService, useValue: {} },
     { provide: AuthService, useValue: {} },
+    { provide: ContactsService, useValue: {} },
     { provide: PriceOracleService, useValue: {} },
     { provide: HyperlaneService, useValue: {} },
     { provide: RelayerService, useValue: {} },

@@ -1,3 +1,5 @@
+import type { RecentRecipientItem } from "@/services/walletApi";
+
 export interface Token {
   symbol: string;
   name: string;
@@ -20,7 +22,7 @@ export interface UseTokenBalancesOptions {
 
 export interface TokenListProps {
   tokens: Token[];
-  onTokenPress: (token: Token) => void; 
+  onTokenPress: (token: Token) => void;
 }
 
 export interface TokenBalanceData {
@@ -65,14 +67,31 @@ export interface WalletAccount {
   address: string;
 }
 
+export interface FeeBreakdown {
+  networkFee: string;
+  serviceFee: string;
+  totalFee: string;
+  platformAddress: string;
+  isSponsoredGas: boolean;
+  feeInclusive: boolean;
+  isCapped: boolean;
+  recipientReceives: string;
+  totalUserDebit: string;
+  feeBps: number;
+}
+
 export interface SuccessScreenProps {
   amount: string;
   selectedToken: Token;
   recipientAddress: string;
+  recipientLabel?: string;
   txHash: string;
+  serviceFeeHash?: string | null;
+  feeBreakdown?: FeeBreakdown | null;
   onBack: () => void;
   onClose: () => void;
   onViewExplorer: () => void;
+  walletAddress?: `0x${string}`;
 }
 
 export interface TokenSelectorProps {
@@ -86,14 +105,18 @@ export interface TransactionPreviewProps {
   visible: boolean;
   selectedToken: Token;
   recipientAddress: string;
+  recipientLabel?: string;
   amount: string;
   gasEstimate: string;
   isEstimating: boolean;
+  feeInclusive: boolean;
+  setFeeInclusive: (inclusive: boolean) => void;
+  feeBreakdown: FeeBreakdown;
   onBack: () => void;
   onConfirm: () => void;
   isSending: boolean;
   error: string | null;
-  walletAddress?: `0x${string}`; 
+  walletAddress?: `0x${string}`;
 }
 
 export interface TransferResult {
@@ -103,20 +126,20 @@ export interface TransferResult {
   error?: string;
 }
 
-export interface FeeBreakdown {
-  networkFee: string;
-  serviceFee: string;
-  totalFee: string;
-  platformAddress: string;
-}
-
 export interface SendTokenFormProps {
   selectedToken: Token | null;
-  recipientAddress: string;
-  setRecipientAddress: (address: string) => void;
+  recipientInput: string;
+  setRecipientInput: (input: string) => void;
+  resolvedRecipientAddress: string | null;
+  resolvedRecipientLabel?: string;
+  isResolvingRecipient: boolean;
+  recentRecipients: RecentRecipientItem[];
   amount: string;
   setAmount: (amount: string) => void;
   gasEstimate: string;
+  feeInclusive: boolean;
+  onMaxPress: () => void;
+  feeBps: number;
   onTokenSelectorPress: () => void;
   onPreview: () => void;
   onClose: () => void;

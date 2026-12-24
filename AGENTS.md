@@ -283,6 +283,7 @@ Agents must always target the correct Electroneum Smart Chain network parameters
 - **NativeWind Content Coverage**: Keep `tailwind.config.js` `content` inclusive of `./app/**`, `./components/**`, and `./modals/**`.
 - **No Client-Side Secrets**: Never put paid third-party API keys (e.g., CoinMarketCap, Gemini, Openfort secret keys, relayer private keys) in `EXPO_PUBLIC_*` variables. Proxy them through NestJS.
 - **Zero PII / Key Logging**: Never `console.log` wallet addresses paired with emails, OAuth tokens, private keys, Shield sessions, or full user objects.
+- **Mobile Dev-Mode Diagnostic Logging (`__DEV__`)**: Use `devLog`, `devWarn`, and `devError` from `mobile/utils/devLog.ts` (strictly gated by `__DEV__`) to emit necessary diagnostic context during local development while staying silent in production and honoring the Zero PII / Key Logging rule above.
 - **Environment Hygiene**: Keep `.env` gitignored; maintain `.env.example` with empty placeholder keys only.
 - **Single-Purpose Libraries**: One QR library (`react-native-qrcode-svg`), one camera library (`expo-camera`), one blur library (`expo-blur`).
 - **100% Managed Cloud & Stateless NestJS + Fastify**: Organize backend cleanly by domain module (`Auth`, `OpenfortShield`, `Relayer`, `Indexer`, `PriceOracle`, `AiAgent`, `MiniApps`, `Contacts`, `Goals`, `OffRamp`) deployed on managed auto-scaling containers.
@@ -291,7 +292,7 @@ Agents must always target the correct Electroneum Smart Chain network parameters
 
 ## 6. Mandatory AI Agent Development Workflow & Execution Protocol
 
-Every AI coding agent working in this repository **must** follow these 5 rules without exception:
+Every AI coding agent working in this repository **must** follow these 6 rules without exception:
 
 ### 6.1 Always Ask Before Proceeding (Human-in-the-Loop Gate)
 - **Never** edit code, install/remove packages, create or switch git branches, run migrations, deploy services, or execute destructive commands without **first presenting the exact proposed steps and receiving explicit user approval**.
@@ -330,6 +331,11 @@ Before declaring **any** sub-step or phase complete, run and pass every applicab
   - `npm test`
   - `npm run build`
 - Never mark a task complete with failing checks, unverified edits, or silently bypassed lint/type errors.
+
+### 6.6 Mobile Dev-Mode Console Logging (`__DEV__` Only)
+- Whenever implementing or modifying mobile app flows (auth/Openfort lifecycle, active network/chain switching, API requests/responses, fee breakdowns, recipient resolution, gas sponsorship, transaction broadcasting, or error handling), **always** log necessary diagnostic data to the console in dev mode using `devLog`, `devWarn`, and `devError` from `mobile/utils/devLog.ts`.
+- All mobile diagnostic logs **must** be strictly gated behind `typeof __DEV__ !== "undefined" && __DEV__` so production builds emit zero debug logs.
+- **Never** log sensitive values even in dev mode: plaintext private keys, raw Bearer/OAuth access tokens, Shield secrets/encryption shares/session tokens, raw signed transaction hex (`principalSignedTx`, `feeSignedTx`), API secrets, or wallet addresses paired with emails/PII.
 
 ### Phase Instruction Index
 | Phase | Instruction File |

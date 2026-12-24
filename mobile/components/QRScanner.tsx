@@ -11,6 +11,7 @@ import {
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
+import { parseRecipientQr } from '@/utils/qrParser';
 
 interface QRCodeScannerProps {
   visible: boolean;
@@ -48,21 +49,19 @@ const QRCodeScanner: React.FC<QRCodeScannerProps> = ({
     }
   }, [visible, permission, requestCameraPermission]);
 
-  const handleBarcodeScanned = ({ type, data }: { type: string; data: string }) => {
+  const handleBarcodeScanned = ({ data }: { type: string; data: string }) => {
     if (scanned) return;
-    
+
     setScanned(true);
-    
-    // Validate if the scanned data looks like an Ethereum address
-    const isValidAddress = /^0x[a-fA-F0-9]{40}$/.test(data);
-    
-    if (isValidAddress) {
-      onScanSuccess(data);
+
+    const parsed = parseRecipientQr(data);
+    if (parsed) {
+      onScanSuccess(parsed.recipient);
       onClose();
     } else {
       Alert.alert(
         'Invalid QR Code',
-        'The scanned QR code does not contain a valid Ethereum address.',
+        'Please scan a valid Electroneum address, EIP-681 payment QR, or Ascent @handle.',
         [
           {
             text: 'Scan Again',

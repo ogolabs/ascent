@@ -1,290 +1,472 @@
-import { useState } from 'react';
-import { parseUnits, encodeFunctionData, Address, formatUnits } from "viem";
-import { FeeBreakdown, Token, TransferResult } from "@/types/interfaces";
+import { useCallback, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import * as LocalAuthentication from "expo-local-authentication";
+import { encodeFunctionData, parseUnits, toHex, type Address } from "viem";
+import { createPublicClientInstance } from "@/config/config";
+import { getActiveChain } from "@/constants/chains";
 import ERC20ABI from "@/constants/ERC20ABI.json";
+import { useAuth } from "@/contexts/AuthContext";
+import {
+  broadcastSignedPair,
+  fetchFeeConfig,
+  requestGasSponsorship,
+} from "@/services/walletApi";
+import type { FeeBreakdown, Token, TransferResult } from "@/types/interfaces";
+import { devError, devLog, devWarn } from "@/utils/devLog";
+import {
+  DEFAULT_FEE_CONFIG,
+  computeStablecoinFee,
+  type FeeConfigData,
+} from "@/utils/feeCalculator";
 
-// Enhanced gas limits with better buffer calculations
-const NATIVE_TRANSFER_GAS_LIMIT = 25000; // 21000 + buffer
-const ERC20_TRANSFER_GAS_LIMIT = 80000;  // ~65000 + buffer
-const SERVICE_FEE_GAS_LIMIT = 25000; // Additional gas for service fee transaction
+const NATIVE_TRANSFER_GAS_LIMIT = 25_000n;
+const ERC20_TRANSFER_GAS_LIMIT = 80_000n;
 
-// Platform fee address from environment
-const PLATFORM_FEE_ADDRESS = process.env.EXPO_PUBLIC_PLATFORM_FEE_ADDRESS;
+function buildIntentId(): string {
+  return `ascent-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+}
 
-// Service fee configuration
-const NATIVE_SERVICE_FEE = {
-  flatFee: "0.001",      // 0.001 ETN (<$0.001)
-  percentageFee: 0,      // 0% - keep native transfers simple
-  minFee: "0.001",
-  maxFee: "0.005"        // Cap at 0.005 ETN
-};
+async function confirmBiometricsIfAvailable(): Promise<boolean> {
+  try {
+    const hasHardware = await LocalAuthentication.hasHardwareAsync();
+    const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+    if (!hasHardware || !isEnrolled) {
+      return true;
+    }
 
-const ERC20_SERVICE_FEE = {
-  flatFee: "0.002",      // 0.002 ETN (<$0.002)
-  percentageFee: 0.05,   // 0.05% (half a percent)
-  minFee: "0.002",
-  maxFee: "0.02"         // Cap at 0.02 ETN
-};
-
-
+    const result = await LocalAuthentication.authenticateAsync({
+      promptMessage: "Confirm Ascent transfer",
+    });
+    return result.success;
+  } catch {
+    return false;
+  }
+}
 
 export const useTokenTransfer = () => {
+  const { getAccessToken } = useAuth();
+  const queryClient = useQueryClient();
+
   const [isSending, setIsSending] = useState(false);
   const [txHash, setTxHash] = useState<string | null>(null);
   const [serviceFeeHash, setServiceFeeHash] = useState<string | null>(null);
+  const [lastFeeBreakdown, setLastFeeBreakdown] = useState<FeeBreakdown | null>(
+    null
+  );
   const [error, setError] = useState<string | null>(null);
 
-  // Calculate service fee based on token type and amount
-  const calculateServiceFee = (selectedToken: Token, amount: string): string => {
-    const amountBigInt = parseUnits(amount, selectedToken.decimals);
-    
-    if (selectedToken.symbol === "ETN") {
-      // Native ETN: flat fee only
-      const flatFee = parseUnits(NATIVE_SERVICE_FEE.flatFee, selectedToken.decimals);
-      const minFee = parseUnits(NATIVE_SERVICE_FEE.minFee, selectedToken.decimals);
-      const maxFee = parseUnits(NATIVE_SERVICE_FEE.maxFee, selectedToken.decimals);
-      
-      return formatUnits(
-        flatFee < minFee ? minFee : (flatFee > maxFee ? maxFee : flatFee),
-        selectedToken.decimals
-      );
-    } else {
-      // ERC20: flat fee + percentage
-      const flatFee = parseUnits(ERC20_SERVICE_FEE.flatFee, 18); // ETN decimals
-      const percentageFee = amountBigInt * BigInt(Math.round(ERC20_SERVICE_FEE.percentageFee * 100)) / BigInt(10000);
-      const totalFee = flatFee + percentageFee;
-      
-      const minFee = parseUnits(ERC20_SERVICE_FEE.minFee, 18);
-      const maxFee = parseUnits(ERC20_SERVICE_FEE.maxFee, 18);
-      
-      const finalFee = totalFee < minFee ? minFee : (totalFee > maxFee ? maxFee : totalFee);
-      return formatUnits(finalFee, 18);
-    }
-  };
+  const { data: feeConfig = DEFAULT_FEE_CONFIG } = useQuery<FeeConfigData>({
+    queryKey: ["feeConfig"],
+    queryFn: fetchFeeConfig,
+    staleTime: 60_000,
+    placeholderData: DEFAULT_FEE_CONFIG,
+  });
 
-  // Calculate fee breakdown for display
-  const getFeeBreakdown = (selectedToken: Token, amount: string, gasEstimate: string): FeeBreakdown => {
-    const serviceFee = calculateServiceFee(selectedToken, amount);
-    const networkFee = gasEstimate || "0.0003"; // Default estimate
-    
-    const serviceFeeNum = parseFloat(serviceFee);
-    const networkFeeNum = parseFloat(networkFee);
-    // Add gas cost for service fee transaction
-    const serviceFeeGasCost = 0.0003; // Approximate gas cost for service fee tx
-    const totalFee = (serviceFeeNum + networkFeeNum + serviceFeeGasCost).toFixed(6);
-
-    return {
-      networkFee,
-      serviceFee,
-      totalFee,
-      platformAddress: PLATFORM_FEE_ADDRESS || "Platform wallet"
-    };
-  };
-
-  // Enhanced transaction validation
-  const validateTransaction = (
-    wallet: any,
-    selectedToken: Token,
-    recipientAddress: string,
-    amount: string,
-    userBalance?: string
-  ): { isValid: boolean; error?: string } => {
-    if (!selectedToken || !recipientAddress || !amount || !wallet) {
-      return { isValid: false, error: "Missing required fields" };
-    }
-
-    // Validate amount is positive
-    const amountNum = parseFloat(amount);
-    if (isNaN(amountNum) || amountNum <= 0) {
-      return { isValid: false, error: "Invalid amount" };
-    }
-
-    // Validate sufficient balance if provided
-    if (userBalance) {
-      const balanceNum = parseFloat(userBalance);
-      const serviceFee = parseFloat(calculateServiceFee(selectedToken, amount));
-      const totalNeeded = selectedToken.symbol === "ETN" ? amountNum + serviceFee : amountNum;
-      
-      if (totalNeeded > balanceNum) {
-        return { isValid: false, error: "Insufficient balance including service fee" };
-      }
-    }
-
-    // Validate recipient address format
-    if (!/^0x[a-fA-F0-9]{40}$/.test(recipientAddress)) {
-      return { isValid: false, error: "Invalid recipient address format" };
-    }
-
-    return { isValid: true };
-  };
-
-  const sendTransaction = async (
-    wallet: any,
-    selectedToken: Token,
-    recipientAddress: string,
-    amount: string,
-    gasEstimate: string,
-    userBalance?: string
-  ): Promise<TransferResult> => {
-    // Validate transaction inputs
-    const validation = validateTransaction(wallet, selectedToken, recipientAddress, amount, userBalance);
-    if (!validation.isValid) {
-      setError(validation.error || "Validation failed");
-      return { success: false, error: validation.error };
-    }
-
-    if (!PLATFORM_FEE_ADDRESS) {
-      setError("Platform fee address not configured");
-      return { success: false, error: "Platform configuration error" };
-    }
-
-    setIsSending(true);
-    setError(null);
-
-    try {
-      const provider = await wallet.getProvider();
-      const accounts = await provider.request({
-        method: 'eth_requestAccounts',
-      });
-
-      if (!accounts || accounts.length === 0) {
-        throw new Error("No wallet accounts available");
+  const getFeeBreakdown = useCallback(
+    (
+      selectedToken: Token | null,
+      amount: string,
+      gasEstimate: string,
+      feeInclusive = false
+    ): FeeBreakdown => {
+      if (!selectedToken) {
+        return {
+          networkFee: "0.00",
+          serviceFee: "0.00",
+          totalFee: "0.00",
+          platformAddress: feeConfig.treasuryAddress || "",
+          isSponsoredGas: true,
+          feeInclusive,
+          isCapped: false,
+          recipientReceives: "0.00",
+          totalUserDebit: "0.00",
+          feeBps: feeConfig.feeBps,
+        };
       }
 
-      const fromAddress = accounts[0];
-      let txHash: string;
-      let serviceFeeHash: string | undefined;
-
-      // Calculate service fee
-      const serviceFee = calculateServiceFee(selectedToken, amount);
-      const serviceFeeWei = parseUnits(serviceFee, 18); // Service fee always paid in ETN
-
-      // Step 1: Send service fee to platform address (always in ETN)
-      if (parseFloat(serviceFee) > 0) {
-        serviceFeeHash = await provider.request({
-          method: 'eth_sendTransaction',
-          params: [{
-            from: fromAddress,
-            to: PLATFORM_FEE_ADDRESS,
-            value: `0x${serviceFeeWei.toString(16)}`,
-            gas: `0x${SERVICE_FEE_GAS_LIMIT.toString(16)}`,
-          }],
-        });
-        setServiceFeeHash(serviceFeeHash?? null);
-      }
-
-      // Step 2: Send the actual token transfer
       if (selectedToken.symbol === "ETN") {
-        // For native ETN transfers
-        const amountWei = parseUnits(amount, selectedToken.decimals);
-        
-        txHash = await provider.request({
-          method: 'eth_sendTransaction',
-          params: [{
-            from: fromAddress,
-            to: recipientAddress,
-            value: `0x${amountWei.toString(16)}`,
-            gas: `0x${NATIVE_TRANSFER_GAS_LIMIT.toString(16)}`,
-          }],
+        const cleanAmount = amount.trim() || "0";
+        const netFee = gasEstimate || "0.002";
+        const totalDebit = (
+          parseFloat(cleanAmount) + parseFloat(netFee)
+        ).toFixed(6);
+        return {
+          networkFee: netFee,
+          serviceFee: "0",
+          totalFee: netFee,
+          platformAddress: "",
+          isSponsoredGas: false,
+          feeInclusive: false,
+          isCapped: false,
+          recipientReceives: cleanAmount,
+          totalUserDebit: totalDebit,
+          feeBps: 0,
+        };
+      }
+
+      try {
+        const computed = computeStablecoinFee({
+          amountInput: amount,
+          tokenDecimals: selectedToken.decimals,
+          feeConfig,
+          feeInclusive,
         });
-      } else {
-        // For ERC20 token transfers
-        if (!selectedToken.address) {
-          throw new Error("Token address is required for ERC20 transfers");
+
+        return {
+          networkFee: "0.00",
+          serviceFee: computed.serviceFeeFormatted,
+          totalFee: computed.serviceFeeFormatted,
+          platformAddress: feeConfig.treasuryAddress || "",
+          isSponsoredGas: true,
+          feeInclusive: computed.feeInclusive,
+          isCapped: computed.isCapped,
+          recipientReceives: computed.recipientReceivesFormatted,
+          totalUserDebit: computed.totalUserDebitFormatted,
+          feeBps: computed.feeBps,
+        };
+      } catch {
+        return {
+          networkFee: "0.00",
+          serviceFee: "0.00",
+          totalFee: "0.00",
+          platformAddress: feeConfig.treasuryAddress || "",
+          isSponsoredGas: true,
+          feeInclusive,
+          isCapped: false,
+          recipientReceives: amount || "0.00",
+          totalUserDebit: amount || "0.00",
+          feeBps: feeConfig.feeBps,
+        };
+      }
+    },
+    [feeConfig]
+  );
+
+  const validateTransaction = useCallback(
+    (
+      wallet: any,
+      selectedToken: Token | null,
+      recipientAddress: string,
+      amount: string,
+      userBalance?: string,
+      feeInclusive = false
+    ): { isValid: boolean; error?: string } => {
+      if (!selectedToken || !recipientAddress || !amount || !wallet) {
+        return { isValid: false, error: "Missing required fields." };
+      }
+      if (!/^0x[a-fA-F0-9]{40}$/.test(recipientAddress)) {
+        return { isValid: false, error: "Invalid recipient address." };
+      }
+
+      if (selectedToken.symbol === "ETN") {
+        const num = parseFloat(amount);
+        if (Number.isNaN(num) || num <= 0) {
+          return { isValid: false, error: "Enter a valid positive amount." };
+        }
+        if (userBalance !== undefined && num > parseFloat(userBalance || "0")) {
+          return { isValid: false, error: "Insufficient ETN balance." };
+        }
+        return { isValid: true };
+      }
+
+      if (!selectedToken.address) {
+        return { isValid: false, error: "Selected token contract is missing." };
+      }
+
+      try {
+        const computed = computeStablecoinFee({
+          amountInput: amount,
+          tokenDecimals: selectedToken.decimals,
+          feeConfig,
+          feeInclusive,
+        });
+        if (userBalance !== undefined && userBalance.trim() !== "") {
+          const balBase = parseUnits(userBalance.trim(), selectedToken.decimals);
+          if (balBase < computed.totalUserDebitBaseUnits) {
+            return {
+              isValid: false,
+              error: feeInclusive
+                ? "Insufficient balance for this transfer."
+                : "Insufficient balance including Service Fee. Try Fee Inclusive mode.",
+            };
+          }
+        }
+        return { isValid: true };
+      } catch (err) {
+        return {
+          isValid: false,
+          error:
+            err instanceof Error ? err.message : "Invalid transfer amount.",
+        };
+      }
+    },
+    [feeConfig]
+  );
+
+  const sendTransaction = useCallback(
+    async (
+      wallet: any,
+      selectedToken: Token,
+      recipientAddress: string,
+      amount: string,
+      gasEstimate: string,
+      userBalance?: string,
+      feeInclusive = false
+    ): Promise<TransferResult> => {
+      const validation = validateTransaction(
+        wallet,
+        selectedToken,
+        recipientAddress,
+        amount,
+        userBalance,
+        feeInclusive
+      );
+      if (!validation.isValid) {
+        const msg = validation.error || "Validation failed.";
+        devWarn("Transfer", "Transfer validation failed", {
+          symbol: selectedToken?.symbol,
+          reason: msg,
+        });
+        setError(msg);
+        return { success: false, error: msg };
+      }
+
+      const approved = await confirmBiometricsIfAvailable();
+      if (!approved) {
+        const msg = "Biometric verification cancelled.";
+        devWarn("Transfer", "Biometric verification cancelled", {
+          symbol: selectedToken.symbol,
+        });
+        setError(msg);
+        return { success: false, error: msg };
+      }
+
+      setIsSending(true);
+      setError(null);
+
+      try {
+        const provider = await wallet.getProvider();
+        const accounts = (await provider.request({
+          method: "eth_requestAccounts",
+        })) as string[];
+
+        if (!accounts || accounts.length === 0) {
+          throw new Error("No wallet account available.");
         }
 
-        const amountWei = parseUnits(amount, selectedToken.decimals);
-        const data = encodeFunctionData({
+        const fromAddress = accounts[0] as Address;
+        const activeChain = getActiveChain();
+
+        devLog("Transfer", "Initiating transfer", {
+          symbol: selectedToken.symbol,
+          chainId: activeChain.id,
+          feeInclusive,
+        });
+
+        // Native ETN transfer: single standard send
+        if (selectedToken.symbol === "ETN") {
+          const amountWei = parseUnits(amount, selectedToken.decimals);
+          const hash = (await provider.request({
+            method: "eth_sendTransaction",
+            params: [
+              {
+                from: fromAddress,
+                to: recipientAddress,
+                value: toHex(amountWei),
+                gas: toHex(NATIVE_TRANSFER_GAS_LIMIT),
+              },
+            ],
+          })) as string;
+
+          const breakdown = getFeeBreakdown(
+            selectedToken,
+            amount,
+            gasEstimate,
+            false
+          );
+          devLog("Transfer", "Native ETN transfer submitted", {
+            chainId: activeChain.id,
+            txHash: hash,
+            networkFee: breakdown.networkFee,
+          });
+          setLastFeeBreakdown(breakdown);
+          setTxHash(hash);
+          void queryClient.invalidateQueries({ queryKey: ["tokenBalances"] });
+          void queryClient.invalidateQueries({ queryKey: ["transactions"] });
+          return { success: true, txHash: hash };
+        }
+
+        // Stablecoin gasless flow: sponsorGas drip -> sign (nonce N, N+1) -> broadcast-pair
+        const tokenAddress = selectedToken.address as Address;
+        if (!feeConfig.treasuryAddress) {
+          throw new Error(
+            "Treasury address is not configured on the backend yet."
+          );
+        }
+
+        const computed = computeStablecoinFee({
+          amountInput: amount,
+          tokenDecimals: selectedToken.decimals,
+          feeConfig,
+          feeInclusive,
+        });
+        devLog("Transfer", "Computed stablecoin fee breakdown", {
+          symbol: selectedToken.symbol,
+          chainId: activeChain.id,
+          feeInclusive: computed.feeInclusive,
+          isCapped: computed.isCapped,
+          serviceFee: computed.serviceFeeFormatted,
+          recipientReceives: computed.recipientReceivesFormatted,
+          totalUserDebit: computed.totalUserDebitFormatted,
+        });
+        const accessToken = await getAccessToken();
+        const intentId = buildIntentId();
+
+        // Step 1: Ask AscentGasVault relayer to drip exact ETN gas (never checks user ETN balance)
+        const sponsorship = await requestGasSponsorship(accessToken, {
+          intentId,
+          userWallet: fromAddress,
+          tokenAddress,
+          amountBaseUnits: computed.amountBaseUnits.toString(),
+          feeInclusive,
+        });
+        devLog("Transfer", "Gas sponsorship response", {
+          intentId: sponsorship.intentId,
+          duplicate: sponsorship.duplicate,
+          status: sponsorship.status,
+          txHash: sponsorship.txHash,
+          gasDripWei: sponsorship.gasDripWei,
+        });
+
+        // Step 2: Sign direct ERC-20 transfer pair locally in memory
+        const publicClient = createPublicClientInstance();
+        const [pendingNonce, gasPrice] = await Promise.all([
+          publicClient.getTransactionCount({
+            address: fromAddress,
+            blockTag: "pending",
+          }),
+          publicClient.getGasPrice(),
+        ]);
+        const bufferedGasPrice = (gasPrice * 115n) / 100n;
+
+        const principalData = encodeFunctionData({
           abi: ERC20ABI,
-          functionName: 'transfer',
-          args: [recipientAddress as Address, amountWei],
+          functionName: "transfer",
+          args: [
+            recipientAddress as Address,
+            computed.recipientReceivesBaseUnits,
+          ],
         });
 
-        txHash = await provider.request({
-          method: 'eth_sendTransaction',
-          params: [{
-            from: fromAddress,
-            to: selectedToken.address as Address,
-            data,
-            gas: `0x${ERC20_TRANSFER_GAS_LIMIT.toString(16)}`,
-          }],
+        const feeData = encodeFunctionData({
+          abi: ERC20ABI,
+          functionName: "transfer",
+          args: [
+            feeConfig.treasuryAddress as Address,
+            computed.serviceFeeBaseUnits,
+          ],
         });
-      }
 
-      setTxHash(txHash);
-      return { success: true, txHash, serviceFeeHash };
-      
-    } catch (err: any) {
-      console.error("Transaction error:", err);
-      
-      // Enhanced error handling with more specific messages
-      let errorMessage = "Transaction failed";
-      
-      if (err.code === 4001 || err.message?.includes('user rejected')) {
-        errorMessage = "Transaction was cancelled by user";
-      } else if (err.message?.includes('insufficient funds')) {
-        errorMessage = "Insufficient funds to complete the transaction including service fee";
-      } else if (err.message?.includes('intrinsic gas too low')) {
-        errorMessage = "Gas limit too low. Please try again";
-      } else if (err.message?.includes('gas required exceeds allowance')) {
-        errorMessage = "Gas limit exceeded. Transaction too complex";
-      } else if (err.message?.includes('nonce too low')) {
-        errorMessage = "Transaction nonce error. Please try again";
-      } else if (err.message?.includes('replacement transaction underpriced')) {
-        errorMessage = "Transaction replacement failed. Please wait and try again";
-      } else if (err.message?.includes('network error')) {
-        errorMessage = "Network error. Please check your connection";
-      } else if (err.message) {
-        errorMessage = err.message;
-      }
-      
-      setError(errorMessage);
-      return { success: false, error: errorMessage };
-    } finally {
-      setIsSending(false);
-    }
-  };
+        const principalSignedTx = (await provider.request({
+          method: "eth_signTransaction",
+          params: [
+            {
+              from: fromAddress,
+              to: tokenAddress,
+              data: principalData,
+              value: "0x0",
+              nonce: toHex(pendingNonce),
+              gas: toHex(ERC20_TRANSFER_GAS_LIMIT),
+              gasPrice: toHex(bufferedGasPrice),
+              chainId: toHex(activeChain.id),
+            },
+          ],
+        })) as string;
 
-  // Enhanced reset function
-  const resetTransfer = () => {
+        const feeSignedTx = (await provider.request({
+          method: "eth_signTransaction",
+          params: [
+            {
+              from: fromAddress,
+              to: tokenAddress,
+              data: feeData,
+              value: "0x0",
+              nonce: toHex(pendingNonce + 1),
+              gas: toHex(ERC20_TRANSFER_GAS_LIMIT),
+              gasPrice: toHex(bufferedGasPrice),
+              chainId: toHex(activeChain.id),
+            },
+          ],
+        })) as string;
+
+        // Step 3: Broadcast both signed transactions back-to-back via NestJS
+        const { principalTxHash, feeTxHash } = await broadcastSignedPair(
+          accessToken,
+          { principalSignedTx, feeSignedTx }
+        );
+        devLog("Transfer", "Gasless transfer pair broadcast", {
+          symbol: selectedToken.symbol,
+          chainId: activeChain.id,
+          principalTxHash,
+          feeTxHash,
+        });
+
+        const breakdown = getFeeBreakdown(
+          selectedToken,
+          amount,
+          "0.00",
+          feeInclusive
+        );
+        setLastFeeBreakdown(breakdown);
+        setServiceFeeHash(feeTxHash);
+        setTxHash(principalTxHash);
+
+        void queryClient.invalidateQueries({ queryKey: ["tokenBalances"] });
+        void queryClient.invalidateQueries({ queryKey: ["transactions"] });
+        void queryClient.invalidateQueries({ queryKey: ["recentContacts"] });
+
+        return {
+          success: true,
+          txHash: principalTxHash,
+          serviceFeeHash: feeTxHash,
+        };
+      } catch (err: unknown) {
+        const message =
+          err instanceof Error ? err.message : "Transaction failed.";
+        devError("Transfer", "Transfer failed", {
+          symbol: selectedToken.symbol,
+          message,
+        });
+        const friendly = message.toLowerCase().includes("reject")
+          ? "Transaction was cancelled."
+          : message;
+        setError(friendly);
+        return { success: false, error: friendly };
+      } finally {
+        setIsSending(false);
+      }
+    },
+    [feeConfig, getAccessToken, getFeeBreakdown, queryClient, validateTransaction]
+  );
+
+  const resetTransfer = useCallback(() => {
     setTxHash(null);
     setServiceFeeHash(null);
+    setLastFeeBreakdown(null);
     setError(null);
     setIsSending(false);
-  };
-
-  // Utility function to check if transaction can proceed
-  const canProceed = (
-    selectedToken: Token | null,
-    recipientAddress: string,
-    amount: string,
-    userBalance?: string
-  ): boolean => {
-    if (!selectedToken || !recipientAddress || !amount) {
-      return false;
-    }
-
-    const validation = validateTransaction(
-      { getProvider: () => Promise.resolve({}) }, // Mock wallet for validation
-      selectedToken,
-      recipientAddress,
-      amount,
-      userBalance
-    );
-
-    return validation.isValid;
-  };
+  }, []);
 
   return {
+    feeConfig,
     isSending,
     txHash,
     serviceFeeHash,
+    lastFeeBreakdown,
     error,
     sendTransaction,
     resetTransfer,
-    calculateServiceFee,
     getFeeBreakdown,
-    canProceed,
     validateTransaction,
   };
 };

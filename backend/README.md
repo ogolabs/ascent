@@ -31,6 +31,9 @@ npm run backend:openapi
 | `POST` | `/openfort-shield/encryption-session` | Openfort Bearer | Single-use Shield Automatic Recovery session |
 | `POST` | `/auth/sync` | Openfort Bearer | Atomic upsert of user + EOA wallet in MongoDB `users` |
 | `GET` | `/auth/me` | Openfort Bearer | Fetch synced user profile |
+| `POST` | `/users/handle` | Openfort Bearer | Reserve or update unique `@handle` |
+| `GET` | `/contacts/resolve` | Openfort Bearer | Resolve `@handle`, exact email, or EVM address |
+| `GET` | `/contacts/recent` | Openfort Bearer | Deduplicated recent outbound stablecoin recipients |
 | `GET` | `/prices` | Public | Cached USD prices (`ETN`, `USDC`, `USDT`) via Upstash Redis |
 | `GET` | `/relayer/fee-config` | Public | Active Service Fee (`10%`, capped at `$1.50`) + vault/treasury |
 | `POST` | `/relayer/sponsor-gas` | Openfort Bearer | Atomic `intentId`-guarded `AscentGasVault.sponsorGas` ETN drip |
