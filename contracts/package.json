@@ -1,0 +1,9 @@
+{
+  "name": "ascent-contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Smart contracts for Ascent Wallet on Electroneum Smart Chain",
+  "dependencies": {
+    "@openzeppelin/contracts": "^5.3.0"
+  }
+}

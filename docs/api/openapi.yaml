@@ -1,0 +1,764 @@
+openapi: 3.0.0
+paths:
+  /health:
+    get:
+      operationId: HealthController_check
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponseDto'
+      summary: Service health probe
+      tags:
+        - Health
+  /openfort-shield/encryption-session:
+    post:
+      description: >-
+        Verifies the caller's Openfort IAM Bearer session token and issues a short-lived Shield
+        encryption session for Automatic Recovery. Shield secret keys and encryption shares stay
+        strictly server-side.
+      operationId: OpenfortShieldController_createEncryptionSession
+      parameters: []
+      responses:
+        '200':
+          description: Shield encryption session created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EncryptionSessionResponseDto'
+        '401':
+          description: Missing, invalid, or expired Openfort session token.
+        '500':
+          description: Failed to create Shield encryption session.
+      security:
+        - openfort-bearer: []
+      summary: Create a single-use Shield encryption session
+      tags:
+        - Openfort Shield
+  /auth/sync:
+    post:
+      description: >-
+        Atomically upserts the authenticated Openfort user in MongoDB Atlas (`users` collection with
+        unique indexes on `openfortPlayerId`, `walletAddress`, sparse `handle`, sparse `googleSub`,
+        and sparse `appleSub`).
+      operationId: AuthController_syncUser
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncUserRequestDto'
+      responses:
+        '200':
+          description: User profile synced successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponseDto'
+        '400':
+          description: Invalid wallet address, chainId, or profile fields.
+        '401':
+          description: Missing, invalid, or expired Openfort session token.
+      security:
+        - openfort-bearer: []
+      summary: Sync authenticated Openfort user and embedded EOA wallet
+      tags:
+        - Auth
+  /auth/me:
+    get:
+      operationId: AuthController_getMe
+      parameters: []
+      responses:
+        '200':
+          description: User profile returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponseDto'
+        '401':
+          description: Missing, invalid, or expired Openfort session token.
+        '404':
+          description: User profile has not been synced yet.
+      security:
+        - openfort-bearer: []
+      summary: Get current authenticated user profile
+      tags:
+        - Auth
+  /users/handle:
+    post:
+      operationId: ContactsController_reserveHandle
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReserveHandleRequestDto'
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReserveHandleResponseDto'
+        '400':
+          description: Invalid or reserved @handle.
+        '409':
+          description: Handle is already claimed.
+      security:
+        - openfort-bearer: []
+      summary: Reserve or update the authenticated user's unique @handle
+      tags:
+        - Contacts
+  /contacts/resolve:
+    get:
+      operationId: ContactsController_resolveContact
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResolveContactResponseDto'
+      security:
+        - openfort-bearer: []
+      summary: Resolve an @handle, exact email, or EVM address to a recipient wallet
+      tags:
+        - Contacts
+  /contacts/recent:
+    get:
+      operationId: ContactsController_getRecentContacts
+      parameters:
+        - name: limit
+          required: true
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecentContactsResponseDto'
+      security:
+        - openfort-bearer: []
+      summary: Get deduplicated recent outbound stablecoin recipients
+      tags:
+        - Contacts
+  /prices:
+    get:
+      description: >-
+        Server-side proxy backed by Upstash Redis (60s TTL, in-memory fallback in local dev).
+        Replaces client-side CoinMarketCap API keys.
+      operationId: PriceOracleController_getPrices
+      parameters: []
+      responses:
+        '200':
+          description: ''
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceOracleResponseDto'
+      summary: Get cached USD prices for ETN, USDC, and USDT
+      tags:
+        - Price Oracle
+  /hyperlane/routes:
+    get:
+      operationId: HyperlaneController_getRoutes
+      parameters: []
+      responses:
+        '200':
+          description: Core contracts and active Warp Routes.
+      summary: List verified and registered Hyperlane Warp Routes on Electroneum
+      tags:
+        - Hyperlane
+  /hyperlane/quote-bridge:
+    post:
+      operationId: HyperlaneController_quoteBridge
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteBridgeRequestDto'
+      responses:
+        '200':
+          description: Interchain gas quote and unsigned transferRemote transaction(s).
+      security:
+        - openfort-bearer: []
+      summary: Quote a Hyperlane cross-chain bridge transfer and build calldata
+      tags:
+        - Hyperlane
+  /hyperlane/status/{messageId}:
+    get:
+      operationId: HyperlaneController_getStatus
+      parameters:
+        - name: messageId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Delivery status and Hyperlane Explorer link.
+      summary: Check Hyperlane message delivery status on Electroneum Mailbox
+      tags:
+        - Hyperlane
+  /hyperlane/payment-intent:
+    post:
+      operationId: HyperlaneController_createPaymentIntent
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePaymentIntentRequestDto'
+      responses:
+        '200':
+          description: Payment intent with prebuilt inbound Hyperlane bridge payload.
+      security:
+        - openfort-bearer: []
+      summary: Create a shareable cross-chain payment link intent
+      tags:
+        - Hyperlane
+  /hyperlane/payment-intent/{intentCode}:
+    get:
+      operationId: HyperlaneController_getPaymentIntent
+      parameters:
+        - name: intentCode
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Payment intent and prebuilt bridge route.
+      summary: Retrieve a cross-chain payment link intent for external payers
+      tags:
+        - Hyperlane
+  /hyperlane/ica-address:
+    get:
+      operationId: HyperlaneController_getIcaAddress
+      parameters:
+        - name: destinationDomain
+          required: true
+          in: query
+          schema:
+            type: string
+        - name: ownerAddress
+          required: true
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Resolved remote ICA address metadata.
+      security:
+        - openfort-bearer: []
+      summary: Resolve deterministic remote Interchain Account V3 address for cross-chain Mini-Apps
+      tags:
+        - Hyperlane
+  /hyperlane/ica-call-preview:
+    post:
+      operationId: HyperlaneController_previewIcaCall
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IcaCallPreviewRequestDto'
+      responses:
+        '200':
+          description: Unsigned callRemote transaction preview.
+      security:
+        - openfort-bearer: []
+      summary: Preview an Interchain Account V3 remote call payload for cross-chain Mini-Apps
+      tags:
+        - Hyperlane
+  /relayer/fee-config:
+    get:
+      operationId: RelayerController_getFeeConfig
+      parameters: []
+      responses:
+        '200':
+          description: Default 10% (1000 bps) capped at $1.50 (1500000 base units).
+      summary: Get active Service Fee configuration and vault/treasury addresses
+      tags:
+        - Relayer
+  /relayer/sponsor-gas:
+    post:
+      description: >-
+        Verifies Openfort session, rate limits, on-chain stablecoin balance, and current ETN
+        balance. Drips ONLY the exact deficit (or skips with status='sufficient' and gasDripWei='0'
+        when the wallet already has enough ETN), enforcing unique intentId idempotency in MongoDB.
+      operationId: RelayerController_sponsorGas
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SponsorGasRequestDto'
+      responses:
+        '200':
+          description: Gas sponsorship status and transaction hash.
+      security:
+        - openfort-bearer: []
+      summary: Atomically top up missing native ETN gas from AscentGasVault for a transfer intent
+      tags:
+        - Relayer
+  /relayer/broadcast-pair:
+    post:
+      operationId: RelayerController_broadcastPair
+      parameters: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BroadcastPairRequestDto'
+      responses:
+        '200':
+          description: Both broadcasted transaction hashes.
+      security:
+        - openfort-bearer: []
+      summary: Broadcast signed direct ERC-20 transfer (nonce N) and Service Fee (nonce N+1) back-to-back
+      tags:
+        - Relayer
+  /transactions:
+    get:
+      operationId: IndexerController_getTransactions
+      parameters:
+        - name: limit
+          required: true
+          in: query
+          schema:
+            type: string
+        - name: offset
+          required: true
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paginated transaction history from MongoDB.
+      security:
+        - openfort-bearer: []
+      summary: Get confirmed token and gas sponsorship history for the current user
+      tags:
+        - Indexer
+  /indexer/tick:
+    post:
+      description: Designed for Google Cloud Scheduler (free tier) so Cloud Run scales to zero at Stage 1.
+      operationId: IndexerController_triggerTick
+      parameters:
+        - name: fromBlock
+          required: true
+          in: query
+          schema:
+            type: string
+        - name: toBlock
+          required: true
+          in: query
+          schema:
+            type: string
+        - name: x-indexer-secret
+          in: header
+          description: Shared secret used by Google Cloud Scheduler
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Block range scanned and count of indexed events.
+      security:
+        - indexer-secret: []
+      summary: Trigger an idempotent block indexing tick (Cloud Scheduler)
+      tags:
+        - Indexer
+info:
+  title: Ascent Wallet API
+  description: >-
+    Ethical, gasless, self-custodial stablecoin super-app backend on Electroneum Smart Chain (52014
+    / 5201420). Powered by NestJS + Fastify + MongoDB Atlas + Openfort Managed Cloud + Hyperlane.
+  version: 0.3.0
+  contact: {}
+tags:
+  - name: Health
+    description: Service health and readiness probes
+  - name: Openfort Shield
+    description: Authenticated Shield encryption sessions for Automatic Recovery
+  - name: Auth
+    description: User profile sync and account metadata
+  - name: Contacts
+    description: Unique @handles, recipient resolution, and recent sends
+  - name: Price Oracle
+    description: Cached USD token prices (Upstash Redis / fallback)
+  - name: Relayer
+    description: Gasless ETN sponsorship via AscentGasVault & signed-pair broadcast
+  - name: Hyperlane
+    description: 5-pillar Hyperlane Warp Routes, quotes, status, payment links & ICA V3
+  - name: Indexer
+    description: Confirmed transaction history & Cloud Scheduler tick
+servers: []
+components:
+  securitySchemes:
+    openfort-bearer:
+      scheme: bearer
+      bearerFormat: Openfort Session Token
+      type: http
+      description: Openfort IAM access token returned by useUser().getAccessToken()
+    indexer-secret:
+      type: apiKey
+      in: header
+      name: x-indexer-secret
+      description: Shared secret for Google Cloud Scheduler POST /indexer/tick
+  schemas:
+    HealthResponseDto:
+      type: object
+      properties:
+        status:
+          type: string
+          example: ok
+        service:
+          type: string
+          example: ascent-backend
+      required:
+        - status
+        - service
+    EncryptionSessionResponseDto:
+      type: object
+      properties:
+        session:
+          type: string
+          description: Single-use Openfort Shield encryption session identifier for Automatic Recovery.
+          example: ses_01hxyz1234567890abcdef
+      required:
+        - session
+    SyncUserRequestDto:
+      type: object
+      properties:
+        walletAddress:
+          type: string
+          description: User's Openfort Embedded EOA wallet address (EVM).
+          example: '0x71C7656EC7ab88b098defB751B7401B5f6d8976F'
+          pattern: ^0x[a-fA-F0-9]{40}$
+        chainId:
+          type: number
+          description: Active Electroneum Smart Chain ID (52014 = Mainnet, 5201420 = Testnet).
+          example: 5201420
+          enum:
+            - 52014
+            - 5201420
+        email:
+          type: string
+          description: Verified user email address (if available from OAuth).
+          example: amina@example.com
+        name:
+          type: string
+          description: User display name from OAuth provider.
+          example: Amina Yusuf
+        avatarUrl:
+          type: string
+          description: Profile avatar URL from OAuth provider.
+          example: https://lh3.googleusercontent.com/a/example
+        linkedProviders:
+          type: array
+          description: OAuth providers currently linked to this Openfort user.
+          example:
+            - google
+          items:
+            type: string
+            enum:
+              - google
+              - apple
+      required:
+        - walletAddress
+        - chainId
+    UserProfileDto:
+      type: object
+      properties:
+        openfortPlayerId:
+          type: string
+          example: usr_01hxyz1234567890abcdef
+        walletAddress:
+          type: string
+          example: '0x71c7656ec7ab88b098defb751b7401b5f6d8976f'
+        handle:
+          type: string
+          example: amina
+        email:
+          type: string
+          example: amina@example.com
+        name:
+          type: string
+          example: Amina Yusuf
+        avatarUrl:
+          type: string
+          example: https://lh3.googleusercontent.com/a/example
+        linkedProviders:
+          type: array
+          example:
+            - google
+          items:
+            type: string
+            enum:
+              - google
+              - apple
+        chainId:
+          type: number
+          example: 5201420
+          enum:
+            - 52014
+            - 5201420
+        lastLoginAt:
+          type: string
+          example: '2026-12-24T08:00:00.000Z'
+      required:
+        - openfortPlayerId
+        - walletAddress
+        - linkedProviders
+        - chainId
+        - lastLoginAt
+    UserResponseDto:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/UserProfileDto'
+      required:
+        - user
+    ReserveHandleRequestDto:
+      type: object
+      properties:
+        handle:
+          type: string
+          description: Desired unique Ascent @handle (3-24 chars, a-z, 0-9, _)
+          example: amina_yusuf
+      required:
+        - handle
+    ReserveHandleResponseDto:
+      type: object
+      properties:
+        handle:
+          type: string
+          example: amina_yusuf
+        walletAddress:
+          type: string
+          example: '0x71c7656ec7ab88b098defb751b7401b5f6d8976f'
+      required:
+        - handle
+        - walletAddress
+    ResolveContactResponseDto:
+      type: object
+      properties:
+        found:
+          type: boolean
+          example: true
+        walletAddress:
+          type: string
+          example: '0x71c7656ec7ab88b098defb751b7401b5f6d8976f'
+        handle:
+          type: string
+          example: amina
+        name:
+          type: string
+          example: Amina Yusuf
+        avatarUrl:
+          type: string
+          example: https://lh3.googleusercontent.com/a/example
+        isExternal:
+          type: boolean
+          example: false
+      required:
+        - found
+    RecentRecipientDto:
+      type: object
+      properties:
+        walletAddress:
+          type: string
+          example: '0x71c7656ec7ab88b098defb751b7401b5f6d8976f'
+        handle:
+          type: string
+          example: amina
+        name:
+          type: string
+          example: Amina Yusuf
+        avatarUrl:
+          type: string
+          example: https://lh3.googleusercontent.com/a/example
+        lastSentAt:
+          type: string
+          example: '2026-12-24T09:00:00.000Z'
+      required:
+        - walletAddress
+        - lastSentAt
+    RecentContactsResponseDto:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecentRecipientDto'
+      required:
+        - items
+    PriceOracleResponseDto:
+      type: object
+      properties:
+        prices:
+          type: object
+          example:
+            ETN: 0.0025
+            USDC: 1
+            USDT: 1
+        updatedAt:
+          type: string
+          example: '2026-12-24T09:00:00.000Z'
+        source:
+          type: string
+          enum:
+            - cache
+            - coingecko
+            - fallback
+          example: cache
+      required:
+        - prices
+        - updatedAt
+        - source
+    QuoteBridgeRequestDto:
+      type: object
+      properties:
+        symbol:
+          type: string
+          example: USDC
+        direction:
+          type: string
+          enum:
+            - outbound
+            - inbound
+          example: outbound
+        remoteChain:
+          type: string
+          example: base
+        amountBaseUnits:
+          type: string
+          description: Amount in smallest token units (e.g., 50_000_000 = $50 USDC)
+          example: '50000000'
+        recipientAddress:
+          type: string
+          example: '0x71C7656EC7ab88b098defB751B7401B5f6d8976F'
+      required:
+        - symbol
+        - direction
+        - remoteChain
+        - amountBaseUnits
+        - recipientAddress
+    CreatePaymentIntentRequestDto:
+      type: object
+      properties:
+        symbol:
+          type: string
+          example: USDC
+        sourceChain:
+          type: string
+          example: base
+        amountBaseUnits:
+          type: string
+          example: '25000000'
+        recipientAddress:
+          type: string
+          example: '0x71C7656EC7ab88b098defB751B7401B5f6d8976F'
+        memo:
+          type: string
+          example: Family support
+        expiresInHours:
+          type: number
+          example: 24
+          default: 24
+      required:
+        - symbol
+        - sourceChain
+        - amountBaseUnits
+        - recipientAddress
+    IcaCallItemDto:
+      type: object
+      properties:
+        to:
+          type: string
+          example: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913'
+        value:
+          type: string
+          example: '0'
+        data:
+          type: string
+          example: 0x
+      required:
+        - to
+        - value
+        - data
+    IcaCallPreviewRequestDto:
+      type: object
+      properties:
+        destinationDomain:
+          type: number
+          example: 8453
+        ownerAddress:
+          type: string
+          example: '0x71C7656EC7ab88b098defB751B7401B5f6d8976F'
+        calls:
+          type: array
+          items:
+            $ref: '#/components/schemas/IcaCallItemDto'
+      required:
+        - destinationDomain
+        - ownerAddress
+        - calls
+    SponsorGasRequestDto:
+      type: object
+      properties:
+        intentId:
+          type: string
+          description: Unique client-generated idempotency key for this transfer
+          example: tx-intent-01hxyz1234
+        userWallet:
+          type: string
+          example: '0x71C7656EC7ab88b098defB751B7401B5f6d8976F'
+        tokenAddress:
+          type: string
+          description: ERC-20 stablecoin contract address on Electroneum
+          example: '0x3187deAd7A2Bd6770F5Fe81495D1B715926AAe6e'
+        amountBaseUnits:
+          type: string
+          description: Transfer amount in base units (e.g., 10_000_000 = $10 USDC)
+          example: '10000000'
+        feeInclusive:
+          type: boolean
+          description: false = Fee-on-Top (default), true = Fee-Inclusive
+          default: false
+      required:
+        - intentId
+        - userWallet
+        - tokenAddress
+        - amountBaseUnits
+    BroadcastPairRequestDto:
+      type: object
+      properties:
+        principalSignedTx:
+          type: string
+          description: Signed raw ERC-20 transfer tx (nonce N) to recipient
+          example: 0x02f8...
+        feeSignedTx:
+          type: string
+          description: Signed raw ERC-20 Service Fee tx (nonce N+1) to treasury
+          example: 0x02f8...
+      required:
+        - principalSignedTx
+        - feeSignedTx

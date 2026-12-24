@@ -1,0 +1,102 @@
+# Portable Google Cloud Run service manifest (Stage 1: scale-to-zero free tier)
+# Replace PROJECT_ID, REGION, and IMAGE_TAG before deploying with:
+#   gcloud run services replace backend/cloudrun.yaml --region REGION
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: ascent-backend
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "100"
+    spec:
+      containerConcurrency: 80
+      timeoutSeconds: 30
+      containers:
+        - image: gcr.io/PROJECT_ID/ascent-backend:IMAGE_TAG
+          ports:
+            - containerPort: 3001
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: ELECTRONEUM_NETWORK
+              value: testnet
+            - name: MONGODB_URI
+              valueFrom:
+                secretKeyRef:
+                  name: ascent-mongodb-uri
+                  key: latest
+            - name: OPENFORT_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ascent-openfort-secret-key
+                  key: latest
+            - name: OPENFORT_PUBLISHABLE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ascent-openfort-publishable-key
+                  key: latest
+            - name: SHIELD_PUBLISHABLE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ascent-shield-publishable-key
+                  key: latest
+            - name: SHIELD_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ascent-shield-secret-key
+                  key: latest
+            - name: SHIELD_ENCRYPTION_SHARE
+              valueFrom:
+                secretKeyRef:
+                  name: ascent-shield-encryption-share
+                  key: latest
+            - name: GAS_VAULT_ADDRESS
+              valueFrom:
+                secretKeyRef:
+                  name: ascent-gas-vault-address
+                  key: latest
+            - name: TREASURY_ADDRESS
+              valueFrom:
+                secretKeyRef:
+                  name: ascent-treasury-address
+                  key: latest
+            - name: RELAYER_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: ascent-relayer-private-key
+                  key: latest
+            - name: UPSTASH_REDIS_REST_URL
+              valueFrom:
+                secretKeyRef:
+                  name: ascent-upstash-redis-url
+                  key: latest
+            - name: UPSTASH_REDIS_REST_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: ascent-upstash-redis-token
+                  key: latest
+            - name: INDEXER_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: ascent-indexer-secret
+                  key: latest
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 3001
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3001
+            periodSeconds: 30

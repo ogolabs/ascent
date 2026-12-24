@@ -3,13 +3,22 @@
 # dependencies
 node_modules/
 
-# Expo
+# Expo & build outputs
 .expo/
 dist/
+backend/dist/
 web-build/
+coverage/
 expo-env.d.ts
+contracts/out/
+contracts/cache/
+contracts/broadcast/
 
 # Native
+/android
+/ios
+mobile/android/
+mobile/ios/
 .kotlin/
 *.orig.*
 *.jks
@@ -32,6 +41,22 @@ yarn-error.*
 
 # local env files
 .env*.local
+.env
 
 # typescript
 *.tsbuildinfo
+
+# Local AI agent & skills tooling
+.agents/
+.claude/
+.jazz/
+.kode/
+.lingma/
+.moxby/
+.neovate/
+.terramind/
+.tinycloud/
+.trae/
+/data/skills/
+skills-lock.json
+docs/phases/
