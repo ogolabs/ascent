@@ -16,7 +16,11 @@ import {
   parseIntentCodeFromLocation,
   shortAddress,
 } from "./lib/chains";
-import { discoverInjectedWallets, type DiscoveredWallet } from "./lib/wallets";
+import {
+  discoverInjectedWallets,
+  subscribeWalletEvents,
+  type DiscoveredWallet,
+} from "./lib/wallets";
 
 const STEP_LABELS: Record<BridgeStep, string> = {
   idle: "Approve & Bridge to Electroneum",
@@ -49,6 +53,24 @@ export function App() {
   const [delivered, setDelivered] = useState(false);
 
   useEffect(() => discoverInjectedWallets(setWallets), []);
+
+  useEffect(() => {
+    if (!selectedWallet) return;
+    return subscribeWalletEvents(selectedWallet.provider, {
+      onAccountsChanged: (nextAccount) => {
+        if (nextAccount) {
+          setAccount(nextAccount);
+          setError(null);
+        } else {
+          setAccount(null);
+          setSelectedWallet(null);
+        }
+      },
+      onChainChanged: () => {
+        setError(null);
+      },
+    });
+  }, [selectedWallet]);
 
   useEffect(() => {
     if (!intentCode) {
@@ -251,8 +273,36 @@ export function App() {
               {account ? (
                 <div className="summary-row">
                   <span className="summary-label">Connected Wallet</span>
-                  <span className="summary-value mono">
-                    {shortAddress(account)}
+                  <span
+                    className="summary-value mono"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
+                    <span>{shortAddress(account)}</span>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => {
+                        setAccount(null);
+                        setSelectedWallet(null);
+                        setError(null);
+                      }}
+                      style={{
+                        background: "transparent",
+                        border: "none",
+                        color: "#5CC6FF",
+                        fontSize: 11,
+                        fontWeight: 600,
+                        cursor: isBusy ? "not-allowed" : "pointer",
+                        padding: 0,
+                        textDecoration: "underline",
+                      }}
+                    >
+                      Disconnect
+                    </button>
                   </span>
                 </div>
               ) : null}

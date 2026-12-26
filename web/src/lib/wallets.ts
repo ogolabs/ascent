@@ -1,3 +1,4 @@
+import type { Address } from "viem";
 import type { Eip1193Provider } from "./chains";
 
 export interface DiscoveredWallet {
@@ -67,5 +68,38 @@ export function discoverInjectedWallets(
 
   return () => {
     window.removeEventListener("eip6963:announceProvider", handleAnnounce);
+  };
+}
+
+export function subscribeWalletEvents(
+  provider: Eip1193Provider,
+  handlers: {
+    onAccountsChanged: (account: Address | null) => void;
+    onChainChanged?: () => void;
+  }
+): () => void {
+  const handleAccountsChanged = (accounts: unknown) => {
+    const first = Array.isArray(accounts) ? accounts[0] : null;
+    if (typeof first === "string" && /^0x[a-fA-F0-9]{40}$/.test(first)) {
+      handlers.onAccountsChanged(first as Address);
+      return;
+    }
+    handlers.onAccountsChanged(null);
+  };
+
+  const handleChainChanged = () => {
+    handlers.onChainChanged?.();
+  };
+
+  provider.on?.("accountsChanged", handleAccountsChanged);
+  if (handlers.onChainChanged) {
+    provider.on?.("chainChanged", handleChainChanged);
+  }
+
+  return () => {
+    provider.removeListener?.("accountsChanged", handleAccountsChanged);
+    if (handlers.onChainChanged) {
+      provider.removeListener?.("chainChanged", handleChainChanged);
+    }
   };
 }

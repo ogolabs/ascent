@@ -83,11 +83,20 @@ export async function executeInboundBridge(params: {
   intent: PaymentIntentResponse;
   onStep: (step: BridgeStep) => void;
 }): Promise<InboundBridgeResult> {
-  const { provider, account, intent, onStep } = params;
+  const { provider, account: requestedAccount, intent, onStep } = params;
   const meta = getSourceChainMeta(intent.route.sourceChain);
   if (!meta) {
     throw new Error(`Unsupported source network: ${intent.route.sourceChain}.`);
   }
+
+  const liveAccounts = (await provider
+    .request({ method: "eth_accounts" })
+    .catch(() => null)) as string[] | null;
+  const liveFirst = liveAccounts?.[0];
+  const account: Address =
+    liveFirst && /^0x[a-fA-F0-9]{40}$/.test(liveFirst)
+      ? (liveFirst as Address)
+      : requestedAccount;
 
   const approveTx = intent.route.transactions[0];
   const bridgeTx = intent.route.transactions[1];
