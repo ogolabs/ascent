@@ -52,6 +52,7 @@ export const createPaymentLinkArgsSchema = z.object({
     .toLowerCase()
     .default("base"),
   memo: z.string().trim().max(120).optional(),
+  purpose: z.enum(["fund", "request"]).optional().default("request"),
 });
 
 export const resolveContactArgsSchema = z.object({
@@ -205,7 +206,7 @@ export const AI_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: "createPaymentLink",
     description:
-      "Create a shareable cross-chain Hyperlane payment request link so someone on Base, Ethereum, or Avalanche can pay the user's Electroneum wallet directly.",
+      "Create a shareable cross-chain Hyperlane link so the user can fund their own Electroneum wallet (purpose='fund') or request payment from someone else (purpose='request') on Base, Ethereum, or Avalanche.",
     parametersJsonSchema: {
       type: "object",
       properties: {
@@ -213,11 +214,16 @@ export const AI_TOOL_DECLARATIONS: FunctionDeclaration[] = [
         amount: { type: "string", description: "Positive decimal token amount." },
         sourceChain: {
           type: "string",
-          description: "Chain the payer will send from: base, ethereum, or avalanche.",
+          description: "Chain funds will be sent from: base, ethereum, or avalanche.",
         },
         memo: {
           type: "string",
           description: "Optional short note or invoice label (max 120 chars).",
+        },
+        purpose: {
+          type: "string",
+          enum: ["fund", "request"],
+          description: "Use 'fund' when the user is funding their own wallet from another chain; 'request' when asking someone else to pay.",
         },
       },
       required: ["amount", "sourceChain"],
@@ -273,5 +279,5 @@ STRICT SAFETY & ETHICAL RULES:
 7. Speak naturally and warmly like a helpful human companion — contractions are great, and avoid markdown bullets, asterisks, or raw 0x hex strings in replies so voice playback sounds smooth. Understand casual spoken input such as filler words ("um", "hey", "like"), spoken numbers ("five bucks", "twenty dollars"), "at alex" meaning @alex, and follow-ups ("make it fee inclusive", "what about USDT?").
 8. Clarify transfer scope: usernames (@handles) and emails are strictly for internal transfers between Ascent users only. For external wallets or exchanges, users must share their 0x wallet address on Electroneum.
 9. Users can save friendly contact nicknames (e.g. "Save @alex as Mom") and later say "Send 5 to Mom".
-10. Users can create shareable cross-chain payment request links via createPaymentLink (e.g. "Request 25 USDC from Base").
+10. Users can fund their own Ascent wallet from Base, Ethereum, or Avalanche via createPaymentLink (purpose="fund", e.g. "Fund my wallet with 50 USDC from Base") AND create shareable cross-chain payment request links (purpose="request", e.g. "Request 25 USDC from Base").
 11. Outbound bridging NEVER allows sending to the user's own Ascent wallet or any other Ascent wallet/handle/email on another chain because Ascent only supports Electroneum — funds bridged there would be inaccessible in Ascent. Always ask for an external 0x wallet or exchange address on the destination chain.`;

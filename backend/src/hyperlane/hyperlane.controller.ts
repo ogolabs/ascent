@@ -26,9 +26,11 @@ import {
   CreatePaymentIntentRequestDto,
   IcaCallPreviewRequestDto,
   QuoteBridgeRequestDto,
+  RecordPaymentIntentSubmissionDto,
   createPaymentIntentZodSchema,
   icaCallPreviewZodSchema,
   quoteBridgeZodSchema,
+  recordPaymentIntentSubmissionZodSchema,
 } from "./dto/hyperlane.dto";
 import { HyperlaneService } from "./hyperlane.service";
 
@@ -111,6 +113,28 @@ export class HyperlaneController {
   @ApiOkResponse({ description: "Payment intent and prebuilt bridge route." })
   async getPaymentIntent(@Param("intentCode") intentCode: string) {
     return this.hyperlaneService.getPaymentIntent(intentCode);
+  }
+
+  @Post("payment-intent/:intentCode/submitted")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Record Hyperlane messageId after an external payer dispatches transferRemote",
+  })
+  @ApiOkResponse({ description: "Updated payment intent submission state." })
+  async recordPaymentIntentSubmission(
+    @Param("intentCode") intentCode: string,
+    @Body() body: RecordPaymentIntentSubmissionDto
+  ) {
+    const parsed = recordPaymentIntentSubmissionZodSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BadRequestException(
+        parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(", ")
+      );
+    }
+    return this.hyperlaneService.recordPaymentIntentSubmission(
+      intentCode,
+      parsed.data
+    );
   }
 
   @Get("ica-address")

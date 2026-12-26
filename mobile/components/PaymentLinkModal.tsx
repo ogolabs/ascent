@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   ActivityIndicator,
+  Linking,
   Modal,
   Share,
   Text,
@@ -16,9 +17,13 @@ import { useAuth } from "@/contexts/AuthContext";
 import { createHyperlanePaymentIntent } from "@/services/hyperlaneApi";
 import { setSystemPromptActive } from "@/utils/appLockGuard";
 
-const DEFAULT_SHARE_BASE_URL = "https://ascentwallet.com";
+const SHARE_BASE_URL = (
+  process.env.EXPO_PUBLIC_PAYMENT_LINK_BASE_URL?.trim() ||
+  "https://ascentwallet.com"
+).replace(/\/+$/, "");
 
 type LinkTokenSymbol = "USDC" | "USDT";
+export type PaymentLinkMode = "fund" | "request";
 
 const CHAINS_BY_TOKEN: Record<LinkTokenSymbol, string[]> = {
   USDC: ["base", "ethereum", "avalanche"],
@@ -28,15 +33,18 @@ const CHAINS_BY_TOKEN: Record<LinkTokenSymbol, string[]> = {
 interface PaymentLinkModalProps {
   visible: boolean;
   recipientAddress: string;
+  initialMode?: PaymentLinkMode;
   onClose: () => void;
 }
 
 export const PaymentLinkModal: React.FC<PaymentLinkModalProps> = ({
   visible,
   recipientAddress,
+  initialMode = "request",
   onClose,
 }) => {
   const { getAccessToken } = useAuth();
+  const [draftMode, setDraftMode] = useState<PaymentLinkMode | null>(null);
   const [symbol, setSymbol] = useState<LinkTokenSymbol>("USDC");
   const [sourceChain, setSourceChain] = useState("base");
   const [amount, setAmount] = useState("");
@@ -46,6 +54,8 @@ export const PaymentLinkModal: React.FC<PaymentLinkModalProps> = ({
   const [createdUrl, setCreatedUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const mode = draftMode ?? initialMode;
+  const isFund = mode === "fund";
   const availableChains = CHAINS_BY_TOKEN[symbol];
 
   const handleSelectToken = (next: LinkTokenSymbol) => {
@@ -57,6 +67,7 @@ export const PaymentLinkModal: React.FC<PaymentLinkModalProps> = ({
   };
 
   const resetAndClose = () => {
+    setDraftMode(null);
     setAmount("");
     setMemo("");
     setError(null);
@@ -89,12 +100,12 @@ export const PaymentLinkModal: React.FC<PaymentLinkModalProps> = ({
         ...(memo.trim() ? { memo: memo.trim() } : {}),
         expiresInHours: 72,
       });
-      setCreatedUrl(`${DEFAULT_SHARE_BASE_URL}/pay/${res.intentCode}`);
+      setCreatedUrl(`${SHARE_BASE_URL}/pay/${res.intentCode}`);
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "We couldn't create that payment link right now."
+          : "We couldn't create that link right now."
       );
     } finally {
       setIsCreating(false);
@@ -115,9 +126,21 @@ export const PaymentLinkModal: React.FC<PaymentLinkModalProps> = ({
       const chainLabel =
         sourceChain.charAt(0).toUpperCase() + sourceChain.slice(1);
       await Share.share({
-        message: `Pay me ${amount.trim()} ${symbol} from ${chainLabel} on Ascent: ${createdUrl}`,
-        title: "Ascent Payment Request",
+        message: isFund
+          ? `Fund my Ascent wallet with ${amount.trim()} ${symbol} from ${chainLabel}: ${createdUrl}`
+          : `Pay me ${amount.trim()} ${symbol} from ${chainLabel} on Ascent: ${createdUrl}`,
+        title: isFund ? "Fund Ascent Wallet" : "Ascent Payment Request",
       });
+    } finally {
+      setSystemPromptActive(false);
+    }
+  };
+
+  const handleOpenBrowser = async () => {
+    if (!createdUrl) return;
+    setSystemPromptActive(true);
+    try {
+      await Linking.openURL(createdUrl);
     } finally {
       setSystemPromptActive(false);
     }
@@ -134,16 +157,39 @@ export const PaymentLinkModal: React.FC<PaymentLinkModalProps> = ({
         <View className="w-full bg-[#1E2A4A] rounded-3xl p-6 border border-white/10">
           <View className="flex-row items-center justify-between mb-2">
             <Text className="text-white text-lg font-p_semibold_600">
-              Payment Request Link
+              {isFund ? "Fund from Another Chain" : "Payment Request Link"}
             </Text>
             <TouchableOpacity onPress={resetAndClose} className="p-1">
               <Ionicons name="close" size={22} color="#A5A5A5" />
             </TouchableOpacity>
           </View>
-          <Text className="text-grey text-xs font-i_regular_400 mb-4">
-            Create a shareable link so someone can pay you directly from another
-            network into your Electroneum wallet.
+          <Text className="text-grey text-xs font-i_regular_400 mb-3">
+            {isFund
+              ? "Bridge USDC or USDT from your external wallet on Base, Ethereum, or Avalanche directly into your Ascent Electroneum balance."
+              : "Create a shareable link so someone can pay you directly from another network into your Electroneum wallet."}
           </Text>
+
+          {!createdUrl ? (
+            <View className="flex-row bg-primary/60 rounded-xl p-1 mb-4 border border-white/10">
+              {(["fund", "request"] as PaymentLinkMode[]).map((item) => (
+                <TouchableOpacity
+                  key={item}
+                  onPress={() => setDraftMode(item)}
+                  className={`flex-1 py-2 rounded-lg items-center ${
+                    mode === item ? "bg-secondary-200" : ""
+                  }`}
+                >
+                  <Text
+                    className={`text-xs font-b_semibold_600 ${
+                      mode === item ? "text-blue-100" : "text-grey-100"
+                    }`}
+                  >
+                    {item === "fund" ? "Fund My Wallet" : "Request Payment"}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : null}
 
           {createdUrl ? (
             <View>
@@ -162,6 +208,19 @@ export const PaymentLinkModal: React.FC<PaymentLinkModalProps> = ({
                   {createdUrl}
                 </Text>
               </View>
+
+              <GradientButton
+                onPress={() => void handleOpenBrowser()}
+                colors={["#EFEDCE", "#5CC6FF"]}
+                style={{ width: "100%", marginBottom: 10 }}
+              >
+                <View className="flex-row items-center justify-center gap-1.5">
+                  <Ionicons name="open-outline" size={16} color="#050C1B" />
+                  <Text className="text-blue-200 font-b_semibold_600">
+                    Open in Browser
+                  </Text>
+                </View>
+              </GradientButton>
 
               <View className="flex-row gap-2 mb-3">
                 <TouchableOpacity
@@ -220,7 +279,7 @@ export const PaymentLinkModal: React.FC<PaymentLinkModalProps> = ({
               </View>
 
               <Text className="text-grey-100 text-xs font-i_medium_500 mb-1.5">
-                Payer Network
+                {isFund ? "Source Network" : "Payer Network"}
               </Text>
               <View className="flex-row gap-2 mb-3">
                 {availableChains.map((chain) => (
@@ -255,17 +314,21 @@ export const PaymentLinkModal: React.FC<PaymentLinkModalProps> = ({
                 className="rounded-xl p-3.5 text-sm font-i_regular_400 bg-[#EFEDCE1F] border border-blue-100 text-white mb-3"
               />
 
-              <Text className="text-grey-100 text-xs font-i_medium_500 mb-1.5">
-                Memo (optional)
-              </Text>
-              <TextInput
-                value={memo}
-                onChangeText={setMemo}
-                placeholder="e.g. Invoice #104"
-                placeholderTextColor="#A5A5A5"
-                maxLength={120}
-                className="rounded-xl p-3.5 text-sm font-i_regular_400 bg-[#EFEDCE1F] border border-white/20 text-white mb-4"
-              />
+              {!isFund ? (
+                <>
+                  <Text className="text-grey-100 text-xs font-i_medium_500 mb-1.5">
+                    Memo (optional)
+                  </Text>
+                  <TextInput
+                    value={memo}
+                    onChangeText={setMemo}
+                    placeholder="e.g. Invoice #104"
+                    placeholderTextColor="#A5A5A5"
+                    maxLength={120}
+                    className="rounded-xl p-3.5 text-sm font-i_regular_400 bg-[#EFEDCE1F] border border-white/20 text-white mb-4"
+                  />
+                </>
+              ) : null}
 
               {error ? (
                 <Text className="text-destructive text-xs font-i_regular_400 mb-3">
@@ -277,13 +340,13 @@ export const PaymentLinkModal: React.FC<PaymentLinkModalProps> = ({
                 onPress={() => void handleCreate()}
                 disabled={isCreating}
                 colors={["#EFEDCE", "#5CC6FF"]}
-                style={{ width: "100%", marginBottom: 10 }}
+                style={{ width: "100%", marginBottom: 10, marginTop: isFund ? 4 : 0 }}
               >
                 {isCreating ? (
                   <ActivityIndicator color="#050C1B" />
                 ) : (
                   <Text className="text-blue-200 font-b_semibold_600">
-                    Create Link
+                    {isFund ? "Create Funding Link" : "Create Link"}
                   </Text>
                 )}
               </GradientButton>

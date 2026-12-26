@@ -29,7 +29,10 @@ import {
 } from "@/services/walletApi";
 import { setSystemPromptActive } from "@/utils/appLockGuard";
 import GradientButton from "@/components/GradientButton";
-import { PaymentLinkModal } from "@/components/PaymentLinkModal";
+import {
+  PaymentLinkModal,
+  type PaymentLinkMode,
+} from "@/components/PaymentLinkModal";
 
 export default function Receive() {
   const [copied, setCopied] = useState(false);
@@ -37,6 +40,8 @@ export default function Receive() {
   const [isCapturing, setIsCapturing] = useState(false);
   const [showHandleModal, setShowHandleModal] = useState(false);
   const [showPaymentLinkModal, setShowPaymentLinkModal] = useState(false);
+  const [paymentLinkMode, setPaymentLinkMode] =
+    useState<PaymentLinkMode>("fund");
   const [handleInput, setHandleInput] = useState("");
   const [localClaimedHandle, setLocalClaimedHandle] = useState<string | null>(
     null
@@ -283,22 +288,46 @@ export default function Receive() {
             </TouchableOpacity>
           </LinearGradient>
 
-          <TouchableOpacity
-            onPress={() => setShowPaymentLinkModal(true)}
-            activeOpacity={0.8}
-            className="w-full mt-3 bg-[#EFEDCE1A] border border-white/10 rounded-xl py-3 px-4 flex-row items-center justify-center gap-2"
-          >
-            <Ionicons name="link-outline" size={18} color="#5CC6FF" />
-            <Text className="text-blue-100 text-sm font-b_semibold_600">
-              Create Cross-Chain Payment Link
-            </Text>
-          </TouchableOpacity>
+          <View className="flex-row gap-2.5 w-full mt-3">
+            <TouchableOpacity
+              onPress={() => {
+                setPaymentLinkMode("fund");
+                setShowPaymentLinkModal(true);
+              }}
+              activeOpacity={0.8}
+              className="flex-1 bg-[#EFEDCE1A] border border-blue-100/30 rounded-xl py-3 px-3 flex-row items-center justify-center gap-1.5"
+            >
+              <Ionicons
+                name="arrow-down-circle-outline"
+                size={17}
+                color="#5CC6FF"
+              />
+              <Text className="text-blue-100 text-xs font-b_semibold_600">
+                Fund from Chain
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => {
+                setPaymentLinkMode("request");
+                setShowPaymentLinkModal(true);
+              }}
+              activeOpacity={0.8}
+              className="flex-1 bg-[#EFEDCE1A] border border-white/10 rounded-xl py-3 px-3 flex-row items-center justify-center gap-1.5"
+            >
+              <Ionicons name="link-outline" size={17} color="#EFEDCE" />
+              <Text className="text-champagne text-xs font-b_semibold_600">
+                Payment Link
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
       <PaymentLinkModal
         visible={showPaymentLinkModal}
         recipientAddress={walletAddress}
+        initialMode={paymentLinkMode}
         onClose={() => setShowPaymentLinkModal(false)}
       />
 

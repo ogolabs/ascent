@@ -17,6 +17,11 @@
     "backend:test": "npm --prefix backend run test",
     "backend:build": "npm --prefix backend run build",
     "backend:openapi": "npm --prefix backend run openapi:export",
+    "web:install": "npm --prefix web install",
+    "web:dev": "npm --prefix web run dev",
+    "web:typecheck": "npm --prefix web run typecheck",
+    "web:build": "npm --prefix web run build",
+    "web:test": "npm --prefix web run test",
     "contracts:install": "npm --prefix contracts install",
     "contracts:build": "forge build --root contracts",
     "contracts:test": "forge test --root contracts -vv"

@@ -589,6 +589,43 @@ describe("AiAgentService", () => {
       expect(res.card.symbol).toBe("USDC");
       expect(res.card.sourceChain).toBe("base");
       expect(res.card.amount).toBe("25");
+      expect(res.card.purpose).toBe("request");
+    }
+  });
+
+  it("creates an inbound self-funding link for 'Fund my wallet' and 'Bridge from' prompts", async () => {
+    const { service } = buildService();
+    const hyperlaneMock = (
+      service as unknown as {
+        hyperlaneService: { createPaymentIntent: jest.Mock };
+      }
+    ).hyperlaneService;
+
+    const fundRes = await service.chat("usr_1", {
+      message: "Fund my wallet with 50 USDC from Base",
+    });
+    expect(hyperlaneMock.createPaymentIntent).toHaveBeenCalledWith(
+      "usr_1",
+      expect.objectContaining({
+        symbol: "USDC",
+        sourceChain: "base",
+        amountBaseUnits: "50000000",
+      })
+    );
+    expect(fundRes.card?.type).toBe("payment_link");
+    if (fundRes.card?.type === "payment_link") {
+      expect(fundRes.card.purpose).toBe("fund");
+      expect(fundRes.reply.toLowerCase()).toContain("funding link");
+    }
+
+    const inboundBridgeRes = await service.chat("usr_1", {
+      message: "Bridge 25 USDC from Ethereum to Electroneum",
+    });
+    expect(inboundBridgeRes.card?.type).toBe("payment_link");
+    if (inboundBridgeRes.card?.type === "payment_link") {
+      expect(inboundBridgeRes.card.purpose).toBe("fund");
+      expect(inboundBridgeRes.card.sourceChain).toBe("ethereum");
+      expect(inboundBridgeRes.card.amount).toBe("25");
     }
   });
 
