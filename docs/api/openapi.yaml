@@ -321,6 +321,27 @@ paths:
       summary: Retrieve a cross-chain payment link intent for external payers
       tags:
         - Hyperlane
+  /hyperlane/payment-intent/{intentCode}/submitted:
+    post:
+      operationId: HyperlaneController_recordPaymentIntentSubmission
+      parameters:
+        - name: intentCode
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordPaymentIntentSubmissionDto'
+      responses:
+        '200':
+          description: Updated payment intent submission state.
+      summary: Record Hyperlane messageId after an external payer dispatches transferRemote
+      tags:
+        - Hyperlane
   /hyperlane/ica-address:
     get:
       operationId: HyperlaneController_getIcaAddress
@@ -939,6 +960,19 @@ components:
         - sourceChain
         - amountBaseUnits
         - recipientAddress
+    RecordPaymentIntentSubmissionDto:
+      type: object
+      properties:
+        messageId:
+          type: string
+          description: Hyperlane DispatchId bytes32 message ID from the source-chain receipt
+          example: '0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef'
+        sourceTxHash:
+          type: string
+          description: Optional source-chain transferRemote transaction hash
+          example: '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+      required:
+        - messageId
     IcaCallItemDto:
       type: object
       properties:

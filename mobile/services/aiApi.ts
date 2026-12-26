@@ -109,6 +109,7 @@ export interface PaymentLinkCardData {
   memo?: string;
   expiresAt: string;
   status: string;
+  purpose?: "fund" | "request";
 }
 
 export interface MiniAppCardData {

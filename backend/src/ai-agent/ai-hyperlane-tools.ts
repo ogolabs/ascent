@@ -142,6 +142,7 @@ export async function handleCreatePaymentLink(
     amount: string;
     sourceChain: string;
     memo?: string;
+    purpose?: "fund" | "request";
   }
 ): Promise<{ reply: string; card?: AiPaymentLinkCardData }> {
   const profile = await deps.authService.getProfile(playerId);
@@ -197,8 +198,14 @@ export async function handleCreatePaymentLink(
       connection.chainName.charAt(0).toUpperCase() +
       connection.chainName.slice(1);
 
+    const purpose = args.purpose ?? "request";
+    const reply =
+      purpose === "fund"
+        ? `Your ${chainLabel} → Electroneum funding link for ${args.amount} ${matchedRoute.symbol} is ready. Open it in your browser to connect your external wallet and bridge into Ascent.`
+        : `Your payment request link for ${args.amount} ${matchedRoute.symbol} from ${chainLabel} is ready. Share or copy it below.`;
+
     return {
-      reply: `Your payment request link for ${args.amount} ${matchedRoute.symbol} from ${chainLabel} is ready. Share or copy it below.`,
+      reply,
       card: {
         type: "payment_link",
         intentCode: created.intentCode,
@@ -211,6 +218,7 @@ export async function handleCreatePaymentLink(
         ...(created.memo ? { memo: created.memo } : {}),
         expiresAt: created.expiresAt,
         status: created.status,
+        purpose,
       },
     };
   } catch {

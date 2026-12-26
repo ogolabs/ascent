@@ -147,4 +147,76 @@ describe("HyperlaneService", () => {
     expect(inbound.destinationChain).toBe("electroneum");
     expect(inbound.recipientAddress.toLowerCase()).toBe(ascentWallet);
   });
+
+  it("records payment intent submission idempotently and rejects expired intents", async () => {
+    const validMessageId =
+      "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef";
+    const readContract = jest.fn().mockResolvedValue(true);
+    const updateOne = jest.fn().mockReturnValue({
+      exec: jest.fn().mockResolvedValue({}),
+    });
+    let storedIntent: Record<string, unknown> = {
+      intentCode: "abc123def456",
+      symbol: "USDC",
+      sourceChain: "base",
+      amountBaseUnits: "25000000",
+      recipientAddress: "0x71C7656EC7ab88b098defB751B7401B5f6d8976F",
+      status: "open",
+      expiresAt: new Date(Date.now() + 60_000),
+    };
+    const intentModel = {
+      create: jest.fn(async (data) => data),
+      findOne: jest.fn(() => ({
+        lean: () => ({ exec: jest.fn().mockResolvedValue(storedIntent) }),
+      })),
+      updateOne,
+    } as unknown as Model<CrossChainIntentDocument>;
+
+    const service = new HyperlaneService(
+      { getPublicClient: () => ({ readContract }) } as unknown as ElectroneumService,
+      {
+        getJson: jest.fn().mockResolvedValue(null),
+        setJson: jest.fn().mockResolvedValue(undefined),
+      } as unknown as CacheService,
+      {
+        find: jest.fn().mockReturnValue({
+          lean: () => ({ exec: jest.fn().mockResolvedValue([]) }),
+        }),
+      } as unknown as Model<WarpRouteDocument>,
+      intentModel
+    );
+
+    const submitted = await service.recordPaymentIntentSubmission(
+      "abc123def456",
+      { messageId: validMessageId }
+    );
+    expect(submitted.status).toBe("submitted");
+    expect(submitted.messageId).toBe(validMessageId);
+    expect(updateOne).toHaveBeenCalledTimes(1);
+
+    // Repeating with the same messageId is idempotent
+    storedIntent = { ...storedIntent, status: "submitted", messageId: validMessageId };
+    const idempotent = await service.recordPaymentIntentSubmission(
+      "abc123def456",
+      { messageId: validMessageId }
+    );
+    expect(idempotent.status).toBe("submitted");
+
+    // Fetching submitted intent checks Mailbox and promotes to delivered
+    const refreshed = await service.getPaymentIntent("abc123def456");
+    expect(refreshed.status).toBe("delivered");
+
+    // Expired open intents reject submission
+    storedIntent = {
+      ...storedIntent,
+      status: "open",
+      messageId: undefined,
+      expiresAt: new Date(Date.now() - 10_000),
+    };
+    await expect(
+      service.recordPaymentIntentSubmission("abc123def456", {
+        messageId: validMessageId,
+      })
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
 });

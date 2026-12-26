@@ -295,6 +295,63 @@ export class HyperlaneService {
     };
   }
 
+  async recordPaymentIntentSubmission(
+    intentCode: string,
+    params: { messageId: string; sourceTxHash?: string }
+  ) {
+    const intent = await this.intentModel
+      .findOne({ intentCode })
+      .lean<CrossChainIntent>()
+      .exec();
+
+    if (!intent) {
+      throw new NotFoundException("Payment intent not found.");
+    }
+
+    const isExpired =
+      intent.status === "open" && intent.expiresAt.getTime() < Date.now();
+    if (isExpired || intent.status === "expired") {
+      throw new BadRequestException("This payment link has expired.");
+    }
+
+    if (intent.status === "delivered") {
+      return {
+        intentCode: intent.intentCode,
+        status: "delivered" as const,
+        messageId: intent.messageId ?? params.messageId,
+      };
+    }
+
+    if (intent.status === "submitted") {
+      if (
+        intent.messageId &&
+        intent.messageId.toLowerCase() !== params.messageId.toLowerCase()
+      ) {
+        throw new BadRequestException(
+          "This payment link has already been submitted with a different message ID."
+        );
+      }
+      return {
+        intentCode: intent.intentCode,
+        status: "submitted" as const,
+        messageId: intent.messageId ?? params.messageId,
+      };
+    }
+
+    await this.intentModel
+      .updateOne(
+        { intentCode, status: "open" },
+        { $set: { status: "submitted", messageId: params.messageId } }
+      )
+      .exec();
+
+    return {
+      intentCode: intent.intentCode,
+      status: "submitted" as const,
+      messageId: params.messageId,
+    };
+  }
+
   async getPaymentIntent(intentCode: string) {
     const intent = await this.intentModel
       .findOne({ intentCode })
@@ -307,7 +364,20 @@ export class HyperlaneService {
 
     const isExpired =
       intent.status === "open" && intent.expiresAt.getTime() < Date.now();
-    const status = isExpired ? "expired" : intent.status;
+    let status = isExpired ? "expired" : intent.status;
+
+    if (status === "submitted" && intent.messageId) {
+      const msgStatus = await this.getMessageStatus(intent.messageId).catch(
+        () => null
+      );
+      if (msgStatus?.delivered) {
+        status = "delivered";
+        await this.intentModel
+          .updateOne({ intentCode }, { $set: { status: "delivered" } })
+          .exec()
+          .catch(() => undefined);
+      }
+    }
 
     const route = await this.quoteBridge({
       symbol: intent.symbol,

@@ -189,6 +189,7 @@ export type AiPaymentLinkCardData = {
   memo?: string;
   expiresAt: string;
   status: string;
+  purpose?: "fund" | "request";
 };
 
 export type AiMiniAppCardData = {

@@ -22,6 +22,16 @@ export const createPaymentIntentZodSchema = z.object({
   expiresInHours: z.coerce.number().int().min(1).max(168).default(24),
 });
 
+export const recordPaymentIntentSubmissionZodSchema = z.object({
+  messageId: z
+    .string()
+    .regex(/^0x[a-fA-F0-9]{64}$/, "messageId must be a 32-byte 0x hex string"),
+  sourceTxHash: z
+    .string()
+    .regex(/^0x[a-fA-F0-9]{64}$/, "sourceTxHash must be a 32-byte 0x hex string")
+    .optional(),
+});
+
 export const icaCallPreviewZodSchema = z.object({
   destinationDomain: z.coerce.number().int().positive(),
   ownerAddress: z.string().regex(evmAddressRegex, "Must be a valid EVM address"),
@@ -75,6 +85,20 @@ export class CreatePaymentIntentRequestDto {
 
   @ApiPropertyOptional({ example: 24, default: 24 })
   expiresInHours?: number;
+}
+
+export class RecordPaymentIntentSubmissionDto {
+  @ApiProperty({
+    description: "Hyperlane DispatchId bytes32 message ID from the source-chain receipt",
+    example: "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
+  })
+  messageId: string;
+
+  @ApiPropertyOptional({
+    description: "Optional source-chain transferRemote transaction hash",
+    example: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  })
+  sourceTxHash?: string;
 }
 
 export class IcaCallItemDto {
