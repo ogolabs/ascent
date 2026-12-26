@@ -4,7 +4,7 @@
 > **App Identifiers**: iOS Bundle ID & Android Package `com.ascentwallet.app` · URL Scheme `ascent://` · EAS Project ID `71e5c686-b861-49a4-8c9e-d1c7a4c096a4`  
 > **Primary Network**: Electroneum Smart Chain (`ETN-SC`, Mainnet Chain ID `52014`, Testnet Chain ID `5201420`)  
 > **Interoperability Layer**: Hyperlane Warp Routes & Interchain Account Router V3  
-> **Status**: Active Development — Phases 0, 1, and 2 implemented; Phases 3–6 planned  
+> **Status**: Active Development — Phases 0–4, Sprints A & B, and Cross-Chain Funding + `/pay` Web implemented; Phases 5–6 planned  
 > **Related Docs**: [AGENTS.md](./AGENTS.md) · [REVAMP_PLAN.md](./REVAMP_PLAN.md) · [docs/api/openapi.yaml](./docs/api/openapi.yaml) · [docs/phases/](./docs/phases/)
 
 ---
@@ -98,7 +98,7 @@ Users sending and saving digital dollars globally face four compounding barriers
   - Reinstalling the app and signing in with the same account automatically recovers the exact same wallet address with zero seed phrase.
   - Zero private keys or Shield secrets appear in logs or client bundles.
 
-### FR-2 — Gasless Stablecoin Transfers & Fee Engine *(Phase 2 Backend/Vault Implemented · Phase 3 Mobile UI)*
+### FR-2 — Gasless Stablecoin Transfers & Fee Engine *(Phase 2 & Phase 3 — Implemented)*
 - **Gas Vault (`AscentGasVault.sol`)**: Holds only native `ETN`; supports `sponsorGas` and `sponsorGasBatch`; guarded by `onlyRelayer`, `maxGasPerDrip`, `processedIntents` replay protection, `Pausable`, `ReentrancyGuard`, and `Ownable2Step`.
 - **Atomic Sponsorship (`POST /relayer/sponsor-gas`)**:
   - Verifies Openfort IAM Bearer session + rate limit (20 req/min/user via Upstash Redis).
@@ -107,37 +107,41 @@ Users sending and saving digital dollars globally face four compounding barriers
   - Enforces unique `intentId` idempotency in MongoDB `gasSponsorships` via atomic `findOneAndUpdate` + `$setOnInsert`.
   - Acquires an atomic `relayerWallets` lease before dripping exact estimated max gas (`140,000 * gasPrice * 120%`).
 - **Signed-Pair Broadcast (`POST /relayer/broadcast-pair`)**: User signs direct ERC-20 `transfer()` principal (`nonce N`) and Service Fee (`nonce N+1`) in memory; backend broadcasts back-to-back to prevent split settlement.
-- **UX Features (Phase 3)**: Interactive **Fee-on-Top** (default) / **Fee-Inclusive** toggle, `@handle` resolution & contacts, QR code scanning (EIP-681 + Ascent `@handle`), branded PNG receipts, and legacy `eUSDC`/`eUSDT` read-only detection/migration helper.
+- **UX Features (Phase 3)**: Interactive **Fee-on-Top** (default) / **Fee-Inclusive** toggle, `@handle` resolution & contacts, QR code scanning (EIP-681 + Ascent `@handle`), and branded PNG receipts.
 - **Acceptance Criteria**:
   - Parallel duplicate requests with the same `intentId` trigger **exactly 1** gas drip.
   - A `0 ETN` wallet holding sufficient `USDC`/`USDT` completes a transfer without holding any `ETN`.
   - Every confirmation screen displays exact amount, recipient, Service Fee, fee mode, and `$0.00` network gas before biometric approval.
 
-### FR-3 — 5-Pillar Hyperlane Interoperability *(Phase 2 Backend/Registry Implemented · Phases 3–5 UI)*
+### FR-3 — 5-Pillar Hyperlane Interoperability *(Backend, Mobile Bridge/Funding UI & `/pay` Web — Implemented · ICA V3 Mini-App UI in Phase 5)*
 Leverages Electroneum's live Hyperlane infrastructure from Day Zero:
-1. **1-Tap Cross-Chain Bridge (In & Out)**: `POST /hyperlane/quote-bridge` quotes on-chain `quoteGasPayment` and builds unsigned `transferRemote` (plus inbound `approve`) calldata for `USDC` (↔ Ethereum, Base, Avalanche) and `USDT` (↔ Ethereum); `GET /hyperlane/status/:messageId` checks Mailbox `delivered(bytes32)` with Hyperlane Explorer links.
+1. **1-Tap Cross-Chain Bridge (Out & In)**: `POST /hyperlane/quote-bridge` quotes on-chain `quoteGasPayment` and builds unsigned `transferRemote` (plus inbound `approve`) calldata for `USDC` (↔ Ethereum, Base, Avalanche) and `USDT` (↔ Ethereum); `GET /hyperlane/status/:messageId` checks Mailbox `delivered(bytes32)` with Hyperlane Explorer links.
+   - **Outbound Bridge Safety Rule**: Outbound bridges strictly require an **external `0x` wallet or exchange address** on the destination chain. Bridging outbound to the user's own or any other Ascent wallet, `@handle`, or email on another chain is blocked on both backend (`HyperlaneService`, AI agent) and mobile (`BridgeQuoteCard`, `useHyperlaneBridge`) because Ascent supports Electroneum only.
 2. **Canonical Unified Stablecoin Rails**: Primary Warp Route `USDC` (`0x3187deAd7A2Bd6770F5Fe81495D1B715926AAe6e`) and `USDT` (`0x48E722f1458b253c2FB0E573F939318D7Dbd54e7`).
 3. **Permissionless Ethical Asset Expansion**: MongoDB `warpRoutes` collection dynamically merges new verified gold-backed tokens, regional fiat stablecoins, or extra EVM chains into `GET /hyperlane/routes` with zero app redeploys.
-4. **Shareable Cross-Chain Payment Links**: `POST /hyperlane/payment-intent` and `GET /hyperlane/payment-intent/:intentCode` let external senders on Base/Ethereum/Avalanche pay directly into an Ascent user's Electroneum wallet.
+4. **Shareable Cross-Chain Payment & Self-Funding Links**: `POST /hyperlane/payment-intent`, `GET /hyperlane/payment-intent/:intentCode`, and `POST /hyperlane/payment-intent/:intentCode/submitted` power both inbound self-funding (`purpose: "fund"`) and payment requests (`purpose: "request"`) via the standalone branded `/pay/<intentCode>` web app (`web/`), with live delivery polling and automatic promotion to `delivered`.
 5. **Cross-Chain Mini-Apps via Interchain Accounts V3**: `GET /hyperlane/ica-address` and `POST /hyperlane/ica-call-preview` resolve deterministic remote ICAs and preview `callRemote` payloads using Electroneum's live `InterchainAccountRouter V3` (`0x031a42ee1eca5Cb3a5E2aB8CF93c1199413F1689`).
 - **Acceptance Criteria**:
   - `GET /hyperlane/routes` returns verified Electroneum core contracts + active Warp Routes.
   - Bridge quotes produce valid 32-byte left-padded Hyperlane recipients and accurate `transferRemote` calldata.
+  - Outbound `quoteBridge` rejects any registered Ascent wallet address; inbound funding links deliver directly into Electroneum and track submission through delivery.
 
-### FR-4 — AI-Agent-First Command Interface *(Phase 4 Planned)*
-- **Primary `AI` Home Tab**:
-  - **Top Collapsible Balance Header Pill** (`#07396A`): live USD balance, privacy eye toggle, quick Receive / QR Scan buttons (taps expand full asset drawer).
-  - **Center Generative UI Stream**: renders **branded native cards inline** (`BalanceCard`, `TransferConfirmCard` with fee toggle & `GradientButton`, `ReceiptCard`, `BridgeQuoteCard`, `MiniAppCard`, `GoalCard`, `CrossAppApprovalSheet`) — never plain chat bubbles for financial actions.
-  - **Bottom Persistent Voice + Text Dock**: animated **Ascent Voice Orb** (`["#5CC6FF", "#EFEDCE"]` with `#AAF1FF` pulse ring), text input (`bg-[#EFEDCE1F] border border-[#5CC6FF] rounded-2xl`), and quick-action chips (`Send`, `Receive`, `Bridge`, `Scan`, `Goals`).
+### FR-4 — AI-Agent-First Command Interface *(Phase 4A & Sprints A–B — Implemented)*
+- **Primary `Ascent` Home Tab**:
+  - **Top Collapsible Balance Header Pill** (`#07396A`): live USD balance, privacy eye toggle, quick Receive / QR Scan / Past Chats / New Chat buttons (taps expand stablecoin breakdown drawer with `Send` & `Activity`).
+  - **Center Generative UI Stream**: renders **branded native cards inline** (`BalanceCard`, `TransferConfirmCard` with fee toggle & `GradientButton`, `ReceiptCard`, `ReceiveCard`, `HistoryCard`, `BridgeQuoteCard`, `PaymentLinkCard`, `MiniAppCard`, `GoalCard`, `CrossAppApprovalSheet`) — never plain chat bubbles for financial actions.
+  - **Bottom Persistent Voice + Text Dock**: animated **Ascent Voice Orb** (`["#5CC6FF", "#EFEDCE"]` with `#AAF1FF` pulse ring) supporting continuous hands-free voice turns and tap-to-interrupt barge-in, text input (`bg-[#EFEDCE1F] border border-[#5CC6FF] rounded-2xl`), and direct-message quick-action chips (`Balance`, `Send`, `Receive`, `History`, `Bridge`, `Impact`, `Mini-Apps`).
+- **Memory, Contacts & Limits**:
+  - **Persisted Receipts & Past Chats**: Sessions store inline card payloads and completed transfer receipts (`GET /ai/sessions`, `POST /ai/sessions/:sessionId/receipt`) viewable in `PastChatsModal`.
+  - **Saved Contact Nicknames**: Users can save and manage friendly nicknames (e.g. `"Save @alex as Mom"`) via AI tools or `SavedContactsModal` (`GET /contacts`, `POST /contacts/save`, `DELETE /contacts/:nickname`).
+  - **Mistake Protection & Spending Limits**: Configurable per-transfer and daily limits (`PUT /auth/spending-limits`, `SpendingLimitsModal`), server-side `perTxUsd` enforcement in `RelayerService.sponsorGas`, plus 5-minute duplicate-send and ≥50% balance warnings.
 - **Model & Safety Guardrails**: NestJS `AiAgentModule` backed by **Gemini 3.1 Flash-Lite** (with **Gemini 3.5 Flash-Lite** fallback, configurable via `AI_MODEL` / `AI_FALLBACK_MODEL`) function calling with strict Zod output validation. **Every write action requires explicit user confirmation + biometric authentication** — the AI can never sign or move funds silently.
-- **Scam & Mistake Protection**: Flags newly seen addresses, duplicate sends, or unusual amounts before signing.
 
-### FR-5 — Classic Wallet Portfolio Tab *(Phase 3 + Phase 6 Planned)*
-- Hero balance card with `circle-shadow.png` watermark (`#07396A`).
-- Full asset list showing canonical Hyperlane `USDC` and `USDT` balances (`ETN` is hidden from the UI).
-- Quick actions: Send, Receive, Bridge, Swap (instant spot settlement only).
-- Paginated live transaction history backed by MongoDB `transactions` (`GET /transactions`).
-- **Zero-Interest Savings Goals & Giving** (replaces legacy `Earn`): dedicated self-custodial envelopes for rent/education/emergencies plus an optional annual `2.5%` charitable giving calculator on eligible balances held for a full year.
+### FR-5 — Wallet Drawer, Activity & Impact *(Activity & Impact Implemented · Savings Goals in Phase 6)*
+- Accessible directly from the **Ascent** tab's collapsible Balance Header Pill and inline cards (no standalone `Wallet` tab).
+- Shows canonical Hyperlane `USDC` and `USDT` balances (`ETN` is hidden from the UI), plus quick **Send**, **Receive** (**Fund from Chain** + **Payment Link**), and **Activity**.
+- Grouped live transaction history backed by MongoDB `transactions` (`GET /transactions`), pairing outbound principal + Service Fee, enriching counterparty labels (saved nickname → `@handle` → name), and offering **All / Sent / Received** filter pills.
+- **Impact & Zero-Interest Savings Goals**: Optional annual `2.5%` on-chain **Impact** contribution calculator implemented in AI; dedicated self-custodial zero-interest Savings Goals envelopes planned for Phase 6.
 
 ### FR-6 — Curated Ethical Mini-App Ecosystem & Cross-App Portable Wallet *(Phase 5 Planned)*
 - **Mini-App Store (`Mini-Apps` Tab)**: Screened, compliant third-party apps (e.g., mobile airtime/bills, merchant QR POS, freelance invoicing, transparent charity, milestone escrow).
@@ -151,9 +155,9 @@ Leverages Electroneum's live Hyperlane infrastructure from Day Zero:
 - **Viral Email/Link Claim Transfers**: Send stablecoins to recipients without an Ascent account yet; MongoDB atomic state machine ensures single-claim redemption or 7-day automatic refund.
 - **Instant Spot Local Currency On/Off-Ramp**: Modular `OffRampModule` / `swap.tsx` adapter slot (strictly partner-gated) enabling instant spot cash-in/out via regional licensed payment partners (zero deferred interest or leverage).
 
-### FR-8 — Developer & API Documentation *(Phase 1 & 2 Implemented)*
+### FR-8 — Developer & API Documentation *(Implemented)*
 - Live **Swagger UI** served from NestJS at `/docs` (with raw JSON at `/docs-json`).
-- Versioned **OpenAPI 3.0 YAML** spec exported cleanly to [docs/api/openapi.yaml](./docs/api/openapi.yaml) via `npm run backend:openapi` (17 documented endpoints as of v`0.2.0`).
+- Versioned **OpenAPI 3.0 YAML** spec exported cleanly to [docs/api/openapi.yaml](./docs/api/openapi.yaml) via `npm run backend:openapi` (29 paths / 30 operations as of v`0.4.0`).
 
 ---
 
@@ -178,12 +182,13 @@ ascent/
 ├── AGENTS.md                 # Brand system & AI agent engineering constitution
 ├── PRD.md                    # This Product Requirements Document
 ├── REVAMP_PLAN.md            # Deep architecture, scaling & budget blueprint
-├── package.json              # Root convenience task runner (mobile:*, backend:*, contracts:*)
+├── package.json              # Root convenience task runner (mobile:*, backend:*, web:*, contracts:*)
 ├── mobile/                   # Expo SDK 58 / RN 0.88.2 / React 19.3 / NativeWind v4 / Openfort v2
-├── backend/                  # NestJS 11 / Fastify 5 / Mongoose / Upstash Redis / Hyperlane / Swagger
+├── backend/                  # NestJS 11 / Fastify 5 / Mongoose / Upstash Redis / Hyperlane / Gemini / Swagger
+├── web/                      # Vite 6 / React 19 / viem / Vitest standalone /pay/<intentCode> funding app
 ├── contracts/                # Foundry 1.1 / Solc 0.8.28 / OpenZeppelin v5 (AscentGasVault, TestERC20)
 └── docs/
-    ├── api/openapi.yaml      # Generated OpenAPI 3.0.0 spec (17 endpoints, v0.2.0)
+    ├── api/openapi.yaml      # Generated OpenAPI 3.0.0 spec (29 paths / 30 operations, v0.4.0)
     └── phases/               # Ordered phase execution guides (Phase 0 – Phase 6)
 ```
 
@@ -197,13 +202,15 @@ ascent/
 | **Storage Gas Oracle** | `0xcDD89f19b2d00DCB9510BB3fBd5eCeCa761fe5Ab` | Remote gas pricing |
 | **Interchain Account Router V3** | `0x031a42ee1eca5Cb3a5E2aB8CF93c1199413F1689` | Remote execution for cross-chain Mini-Apps |
 
-### Backend API Surface (`backend/` — OpenAPI v`0.2.0`)
+### Backend API Surface (`backend/` — OpenAPI v`0.4.0`, 29 paths / 30 operations)
 - **Health**: `GET /health`
-- **Auth & Recovery**: `POST /openfort-shield/encryption-session`, `POST /auth/sync`, `GET /auth/me`
+- **Auth, Limits & Recovery**: `POST /openfort-shield/encryption-session`, `POST /auth/sync`, `GET /auth/me`, `PUT /auth/spending-limits`, `POST /users/handle`
+- **Contacts**: `GET /contacts`, `POST /contacts/save`, `DELETE /contacts/:nickname`, `GET /contacts/resolve`, `GET /contacts/recent`
 - **Price Oracle**: `GET /prices`
 - **Relayer & Fee Engine**: `GET /relayer/fee-config`, `POST /relayer/sponsor-gas`, `POST /relayer/broadcast-pair`
-- **Hyperlane (5 Pillars)**: `GET /hyperlane/routes`, `POST /hyperlane/quote-bridge`, `GET /hyperlane/status/:messageId`, `POST /hyperlane/payment-intent`, `GET /hyperlane/payment-intent/:intentCode`, `GET /hyperlane/ica-address`, `POST /hyperlane/ica-call-preview`
+- **Hyperlane (5 Pillars)**: `GET /hyperlane/routes`, `POST /hyperlane/quote-bridge`, `GET /hyperlane/status/:messageId`, `POST /hyperlane/payment-intent`, `GET /hyperlane/payment-intent/:intentCode`, `POST /hyperlane/payment-intent/:intentCode/submitted`, `GET /hyperlane/ica-address`, `POST /hyperlane/ica-call-preview`
 - **Indexer**: `GET /transactions`, `POST /indexer/tick` (`x-indexer-secret`)
+- **Ascent AI Agent**: `POST /ai/chat`, `GET /ai/sessions`, `POST /ai/sessions/:sessionId/receipt`, `GET /ai/history`, `DELETE /ai/history`
 
 ---
 
@@ -238,11 +245,14 @@ All screens strictly follow [AGENTS.md](./AGENTS.md):
 | **Phase 0** | `chore/expo-sdk59-cleanup` | **Merged (`79e6806`, PR #29)** | Expo SDK 58 stable upgrade, CNG cleanup, Privy removal, bug fixes |
 | **Monorepo** | `chore/monorepo-setup` | **Merged (`fff0e71`, PR #30)** | `mobile/` + `backend/` isolated monorepo layout |
 | **Phase 1** | `feat/openfort-auth` | **Pushed (`a32df94`)** | Openfort v2 auth + Shield recovery, NestJS + Swagger `/docs`, `com.ascentwallet.app` |
-| **Phase 2** | `feat/gas-vault-hyperlane-backend` | **Pushed (local verified)** | `AscentGasVault.sol` (13/13 Forge), 5-pillar Hyperlane/Relayer/Oracle/Indexer backend (18/18 Jest), Cloud Run config, OpenAPI v`0.2.0`, mobile registry (15/15 Jest) |
-| **Phase 3** | `feat/gasless-wallet-transfers` | Planned ([guide](./docs/phases/PHASE_3_CORE_WALLET_AND_GASLESS_TRANSFERS.md)) | `SendTokensModal` signed-pair gasless send + fee toggle, `@handle`, QR pay, PNG receipts, live history, legacy migration |
-| **Phase 4** | `feat/ai-agent-ui-voice` | In Progress ([guide](./docs/phases/PHASE_4_AI_AGENT_FIRST_UI_AND_VOICE.md)) | Gemini 3.1 Flash-Lite `AiAgentModule`, AI-first primary tab, inline generative cards, Voice Orb |
+| **Phase 2** | `feat/gas-vault-hyperlane-backend` | **Pushed (`ccf3793`)** | `AscentGasVault.sol` (Forge), 5-pillar Hyperlane/Relayer/Oracle/Indexer backend, Cloud Run config, mobile registry |
+| **Phase 3** | `feat/gasless-wallet-transfers` | **Pushed (`ff11c08`)** | Testnet contracts live (`5201420`), `SendTokensModal` signed-pair gasless send + fee toggle, `@handle`, QR pay, PNG receipts, live history |
+| **Phase 4A** | `feat/ai-agent-ui-voice` | **Pushed (`cbd42f3`)** | Gemini 3.1 Flash-Lite `AiAgentModule`, AI-first `Ascent` tab, continuous hands-free Voice Orb, inline cards, biometric/mic fix, 800-line modular refactor |
+| **Sprint A** | `feat/ai-contacts-limits-history` | **Pushed (`4201dba`)** | Persisted receipts & Past Chats, saved contact nicknames, spending limits & duplicate-send warnings, grouped Activity history, `"Impact"` terminology polish |
+| **Sprint B** | `feat/hyperlane-bridge-payment-links` | **Pushed (`3604b7d`)** | 1-tap mainnet Hyperlane outbound bridge + 10s status polling, shareable payment links, legacy token removal, hard guard blocking outbound bridges to Ascent wallets |
+| **Cross-Chain Funding** | `feat/cross-chain-funding-pay-web` | **Pushed (`0c87592`)** | Inbound self-funding flow (`purpose: "fund"`), **Fund from Chain** UI, submission tracking endpoint, standalone `/pay/<intentCode>` Vite web app with live EIP-1193 wallet-switch sync |
 | **Phase 5** | `feat/mini-apps-cross-app` | Planned ([guide](./docs/phases/PHASE_5_MINI_APPS_AND_CROSS_APP.md)) | `@ascent-wallet/minikit` WebView bridge, WalletConnect v2, `ascent://` deep links, Settings revoke UI |
-| **Phase 6** | `feat/goals-growth-launch-hardening` | Planned ([guide](./docs/phases/PHASE_6_GOALS_GROWTH_LOAD_TEST_AND_OFFRAMP.md)) | Zero-interest Goals & Giving, atomic claim links, `k6` load tests, partner-gated off-ramp |
+| **Phase 6** | `feat/goals-growth-launch-hardening` | Planned ([guide](./docs/phases/PHASE_6_GOALS_GROWTH_LOAD_TEST_AND_OFFRAMP.md)) | Zero-interest Goals & Impact, atomic claim links, `k6` load tests, partner-gated off-ramp |
 
 ---
 

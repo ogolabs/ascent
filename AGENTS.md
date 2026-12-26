@@ -181,8 +181,8 @@ All three brand font families are bundled locally in `assets/fonts/` and loaded 
 - **3-Tab AI-Agent-First Information Architecture** *(no standalone `Wallet` tab)*:
   - **Ascent** *(Primary Command Home, route `ai`)*:
     - **Top Collapsible Balance Header Pill**: `bg-secondary-200` (`#07396A`), live USD balance + privacy eye toggle + quick Receive / QR Scan buttons (taps expand stablecoin breakdown drawer with `Send` & `Activity` actions).
-    - **Center Generative UI Stream**: Renders **branded native cards inline** (`BalanceCard`, `TransferConfirmCard` with Fee-on-Top / Fee-Inclusive toggle & `GradientButton`, `ReceiptCard`, `MiniAppCard`, `GoalCard`, `HistoryCard`, `BridgeQuoteCard`, `CrossAppApprovalSheet`) — **never** plain unstyled chat bubbles for financial actions.
-    - **Bottom Persistent Voice + Text Command Dock**: Animated **Ascent Voice Orb** (`["#5CC6FF", "#EFEDCE"]` with `#AAF1FF` waterspout pulse ring), text input (`bg-[#EFEDCE1F] border border-[#5CC6FF] rounded-2xl`), and quick-action chips (`Balance`, `Send`, `Receive`, `History`, `Bridge`, `Giving`, `Mini-Apps`).
+    - **Center Generative UI Stream**: Renders **branded native cards inline** (`BalanceCard`, `TransferConfirmCard` with Fee-on-Top / Fee-Inclusive toggle & `GradientButton`, `ReceiptCard`, `ReceiveCard`, `MiniAppCard`, `GoalCard`, `HistoryCard`, `BridgeQuoteCard`, `PaymentLinkCard`, `CrossAppApprovalSheet`) — **never** plain unstyled chat bubbles for financial actions.
+    - **Bottom Persistent Voice + Text Command Dock**: Animated **Ascent Voice Orb** (`["#5CC6FF", "#EFEDCE"]` with `#AAF1FF` waterspout pulse ring), text input (`bg-[#EFEDCE1F] border border-[#5CC6FF] rounded-2xl`), and quick-action chips (`Balance`, `Send`, `Receive`, `History`, `Bridge`, `Impact`, `Mini-Apps`).
   - **Mini-Apps** *(Upgraded `DApps` Tab)*: Curated ethical Electroneum Super-App Store + active Cross-App session overview.
   - **Settings**: Account & Linked Providers (Google / Apple), Security & Biometrics, **Connected Cross-Apps** (WalletConnect / Deep Links with 1-tap revoke), Spending Limits, Export Key, Voice & Language.
 - **AI-First Visual Consistency Rule**: All generative cards strictly reuse `#07396A` / `#EFEDCE1A` glass surfaces, dark-navy contrast, Poppins/Inter/Be Vietnam Pro typography, and biometric gating.
@@ -232,6 +232,7 @@ Agents must always target the correct Electroneum Smart Chain network parameters
 ### Stablecoin Asset Policy
 - **Primary Rails**: Official **Hyperlane Warp Route** stablecoins (`USDC`, `USDT`, and future audited fiat/gold-backed stablecoins bridged via Hyperlane ISMs).
 - **Native Token (`ETN`)**: Kept **hidden completely from the user-facing UI** (portfolio, Send picker, Receive screen, Total Wallet Value) so users only see stablecoins and cannot accidentally send out leftover sponsored gas dust. `ETN` is managed strictly under the hood by `AscentGasVault.sol` and `RelayerService`.
+- **Outbound Bridge Guardrail**: Outbound Hyperlane bridges must strictly target an **external `0x` wallet or exchange address** on the destination chain — never an Ascent wallet, `@handle`, or email (because Ascent supports Electroneum only). Inbound funding into Electroneum is supported via `/pay/<intentCode>`.
 - Always fetch token metadata and decimals dynamically or from a verified central registry — **never hardcode 6 vs 18 decimals inside transfer math**.
 
 ---
@@ -333,6 +334,10 @@ Before declaring **any** sub-step or phase complete, run and pass every applicab
   - `npx tsc --noEmit`
   - `npm test`
   - `npm run build`
+- **Web (`web/` Ascent Pay)**:
+  - `npm run web:typecheck`
+  - `npm run web:test`
+  - `npm run web:build`
 - Never mark a task complete with failing checks, unverified edits, or silently bypassed lint/type errors.
 
 ### 6.6 User-Friendly UI Errors & Mobile Dev-Mode Console Logging (`__DEV__` Only)
